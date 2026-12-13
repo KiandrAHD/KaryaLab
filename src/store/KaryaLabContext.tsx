@@ -328,7 +328,7 @@ export const KaryaLabProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (opts?.needId) setSelectedNeedId(opts.needId);
     setSimulatedError(null);
     setRoute(nextRoute);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
   };
 
   const toggleTheme = () => {

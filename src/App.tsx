@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
 import { KaryaLabProvider, useKaryaLab } from './store/KaryaLabContext';
 import { KaryaLabMark, Navbar } from './components/Navbar';
 import { HomePage } from './pages/HomePage';
@@ -13,7 +15,33 @@ import { CuratorWorkspace, SchoolVerifierWorkspace } from './pages/workspaces/Ve
 import { AdminWorkspace } from './pages/workspaces/AdminWorkspace';
 
 const AppContent: React.FC = () => {
-  const { route, role, setRole, navigate, resetDemoData } = useKaryaLab();
+  const { route, role, selectedProjectId, setRole, navigate, resetDemoData } = useKaryaLab();
+  const lenisRef = useRef<Lenis | null>(null);
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const lenis = new Lenis({
+      autoRaf: true,
+      lerp: 0.09,
+      smoothWheel: true,
+      wheelMultiplier: 0.95,
+      touchMultiplier: 1.15,
+      anchors: true,
+    });
+    lenisRef.current = lenis;
+    return () => {
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(0, { immediate: true });
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }, [route, selectedProjectId]);
 
   const renderPage = () => {
     switch (route) {
