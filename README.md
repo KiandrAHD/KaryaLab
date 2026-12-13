@@ -1,6 +1,6 @@
 # KaryaLab: Student Innovation Showcase & Industry Collaboration
 
-Prototipe aplikasi web lokal untuk **SMK Telkom Purwokerto** yang dibangun langsung dari paket perencanaan [`.KaryaLab-Planning/`](.KaryaLab-Planning/README.md) (`KL-PD-001`) dengan tema **SDG 9: Industry, Innovation, and Infrastructure**.
+Aplikasi web **KaryaLab** untuk **SMK Telkom Purwokerto** yang dibangun mengikuti dokumen perencanaan [`.KaryaLab-Planning/`](.KaryaLab-Planning/README.md) (`KL-PD-001`) dengan tema **SDG 9: Industry, Innovation, and Infrastructure** dan database relasional **MySQL** di Railway.
 
 ## Fitur Utama yang Diimplementasikan
 
@@ -14,9 +14,18 @@ Prototipe aplikasi web lokal untuk **SMK Telkom Purwokerto** yang dibangun langs
    - **Readiness Curator:** Penilaian bukti lintas kategori dan penetapan `Verified RL` dengan alasan tertulis.
    - **Platform Admin:** Final approval siswa (tidak dapat melompati School Verifier), verifikasi mitra, moderasi karya dan kebutuhan, penyelesaian laporan penyalahgunaan, serta **Audit Log** (*append-only*).
 
-## Catatan Adaptasi Stack & Penyimpanan PostgreSQL
+## Database MySQL & Konvensi Perencanaan
 
-Dokumen `.KaryaLab-Planning/TechStack.md` merekomendasikan Laravel PHP + MySQL untuk implementasi produksi. Untuk kebutuhan deployment cepat dan demo Lomba Vibe Coding, aplikasi ini dibangun menggunakan **React + TypeScript + Vite + Tailwind CSS v4** dengan server Node.js (`server.mjs`) yang terhubung ke **PostgreSQL** (`DATABASE_URL` di Railway) untuk persistensi state serta tabel relasional (`karyalab_projects`, `karyalab_partner_needs`, `karyalab_audit_logs`), dilengkapi fallback otomatis ke `localStorage` saat dijalankan offline tanpa server database.
+Database produksi di Railway menggunakan **MySQL 9** sesuai `.KaryaLab-Planning/Database.md` dan `.KaryaLab-Planning/ERD.md` dengan penamaan tabel plural `snake_case` serta transaksi ACID pada server (`server.mjs`):
+- `student_profiles`
+- `partner_organizations`
+- `projects`
+- `partner_needs`
+- `collaboration_requests`
+- `audit_logs`
+- `app_state`
+
+> Catatan runtime: Dokumen `.KaryaLab-Planning/TechStack.md` mencantumkan Laravel PHP + MySQL sebagai arah produksi jangka panjang. Karena lingkungan pengembangan dan demo cepat menjalankan Node.js + Vite (tanpa instalasi PHP lokal), layer aplikasi dibangun dengan **React + TypeScript + Tailwind CSS + Node.js (`server.mjs`)** yang tetap terhubung ke **MySQL** sesuai perencanaan database.
 
 ## Menjalankan Secara Lokal
 

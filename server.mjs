@@ -2,13 +2,12 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import pg from 'pg';
+import mysql from 'mysql2/promise';
 
-const { Pool } = pg;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, 'dist');
 const PORT = Number(process.env.PORT || 3000);
-const DATABASE_URL = process.env.DATABASE_URL || '';
+const MYSQL_URL = process.env.MYSQL_URL || process.env.DATABASE_URL || '';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -28,112 +27,248 @@ let pool = null;
 let dbReady = false;
 let memoryState = null;
 
-function createPgPool(useSsl) {
-  return new Pool({
-    connectionString: DATABASE_URL,
-    ssl: useSsl ? { rejectUnauthorized: false } : false,
-    max: 10,
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 10000,
-  });
+function createMysqlPool() {
+  if (MYSQL_URL) {
+    return mysql.createPool({
+      uri: MYSQL_URL,
+      waitForConnections: true,
+      connectionLimit: 10,
+      queueLimit: 0,
+      connectTimeout: 10000,
+    });
+  }
+  if (process.env.MYSQLHOST && process.env.MYSQLUSER && process.env.MYSQLDATABASE) {
+    return mysql.createPool({
+      host: process.env.MYSQLHOST,
+      port: Number(process.env.MYSQLPORT || 3306),
+      user: process.env.MYSQLUSER,
+      password: process.env.MYSQLPASSWORD || '',
+      database: process.env.MYSQLDATABASE,
+      waitForConnections: true,
+      connectionLimit: 10,
+      queueLimit: 0,
+      connectTimeout: 10000,
+    });
+  }
+  return null;
 }
 
-if (DATABASE_URL) {
-  const defaultSsl =
-    !DATABASE_URL.includes('localhost') && !DATABASE_URL.includes('127.0.0.1');
-  pool = createPgPool(defaultSsl);
+pool = createMysqlPool();
+
+function toMysqlDateTime(isoString) {
+  const d = isoString ? new Date(isoString) : new Date();
+  const safe = Number.isNaN(d.getTime()) ? new Date() : d;
+  return safe.toISOString().slice(0, 19).replace('T', ' ');
 }
 
+/**
+ * Skema tabel MySQL mengikuti konvensi plural snake_case pada .KaryaLab-Planning/Database.md & ERD.md
+ */
 async function ensureSchema() {
   if (!pool) return;
-  const client = await pool.connect();
+  const conn = await pool.getConnection();
   try {
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS karyalab_app_state (
-        id TEXT PRIMARY KEY,
-        payload JSONB NOT NULL,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-
-      CREATE TABLE IF NOT EXISTS karyalab_projects (
-        id TEXT PRIMARY KEY,
-        title TEXT NOT NULL,
-        category_id TEXT NOT NULL,
-        major TEXT NOT NULL,
-        status TEXT NOT NULL,
-        self_rl INT NOT NULL,
-        verified_rl INT,
-        owner_name TEXT NOT NULL,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-
-      CREATE TABLE IF NOT EXISTS karyalab_partner_needs (
-        id TEXT PRIMARY KEY,
-        title TEXT NOT NULL,
-        partner_name TEXT NOT NULL,
-        category_id TEXT NOT NULL,
-        status TEXT NOT NULL,
-        priority TEXT NOT NULL,
-        min_rl INT NOT NULL,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-
-      CREATE TABLE IF NOT EXISTS karyalab_audit_logs (
-        id TEXT PRIMARY KEY,
-        occurred_at TIMESTAMPTZ NOT NULL,
-        actor_name TEXT NOT NULL,
-        actor_role TEXT NOT NULL,
-        object_type TEXT NOT NULL,
-        object_label TEXT NOT NULL,
-        action TEXT NOT NULL,
-        outcome TEXT NOT NULL,
-        reason TEXT NOT NULL
-      );
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS app_state (
+        id VARCHAR(64) PRIMARY KEY,
+        payload LONGTEXT NOT NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS student_profiles (
+        id VARCHAR(64) PRIMARY KEY,
+        display_name VARCHAR(160) NOT NULL,
+        major VARCHAR(64) NOT NULL,
+        grade VARCHAR(32) NOT NULL,
+        email_status VARCHAR(32) NOT NULL,
+        account_status VARCHAR(32) NOT NULL,
+        verification_status VARCHAR(64) NOT NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_student_verification_status (verification_status)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS partner_organizations (
+        id VARCHAR(64) PRIMARY KEY,
+        name VARCHAR(200) NOT NULL,
+        sector VARCHAR(120) NOT NULL,
+        location VARCHAR(160) NOT NULL,
+        account_status VARCHAR(32) NOT NULL,
+        verification_status VARCHAR(64) NOT NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_partner_verification_status (verification_status)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS projects (
+        id VARCHAR(64) PRIMARY KEY,
+        slug VARCHAR(180) NOT NULL UNIQUE,
+        title VARCHAR(200) NOT NULL,
+        category_id VARCHAR(64) NOT NULL,
+        major VARCHAR(64) NOT NULL,
+        ownership_type VARCHAR(32) NOT NULL,
+        owner_display_name VARCHAR(160) NOT NULL,
+        self_readiness_level TINYINT NOT NULL,
+        verified_readiness_level TINYINT NULL,
+        status VARCHAR(48) NOT NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_projects_status_category (status, category_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS partner_needs (
+        id VARCHAR(64) PRIMARY KEY,
+        partner_id VARCHAR(64) NOT NULL,
+        partner_name VARCHAR(200) NOT NULL,
+        title VARCHAR(200) NOT NULL,
+        category_id VARCHAR(64) NOT NULL,
+        priority VARCHAR(32) NOT NULL,
+        min_readiness_level TINYINT NOT NULL,
+        status VARCHAR(48) NOT NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_needs_status_partner (status, partner_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS collaboration_requests (
+        id VARCHAR(64) PRIMARY KEY,
+        project_id VARCHAR(64) NOT NULL,
+        partner_id VARCHAR(64) NOT NULL,
+        collaboration_type VARCHAR(64) NOT NULL,
+        status VARCHAR(48) NOT NULL,
+        active_consent_count INT NOT NULL DEFAULT 0,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_collab_status (status)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id VARCHAR(64) PRIMARY KEY,
+        occurred_at DATETIME NOT NULL,
+        actor_name VARCHAR(160) NOT NULL,
+        actor_role VARCHAR(48) NOT NULL,
+        object_type VARCHAR(48) NOT NULL,
+        object_id VARCHAR(64) NOT NULL,
+        object_label VARCHAR(200) NOT NULL,
+        action VARCHAR(200) NOT NULL,
+        outcome VARCHAR(32) NOT NULL,
+        reason TEXT NOT NULL,
+        INDEX idx_audit_occurred_at (occurred_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
     dbReady = true;
-    console.log('[KaryaLab] PostgreSQL schema ready.');
+    console.log('[KaryaLab] MySQL schema ready.');
   } finally {
-    client.release();
+    conn.release();
   }
 }
 
-async function syncRelationalTables(client, state) {
-  if (Array.isArray(state.projects)) {
-    await client.query('DELETE FROM karyalab_projects');
-    for (const p of state.projects) {
-      await client.query(
-        `INSERT INTO karyalab_projects (id, title, category_id, major, status, self_rl, verified_rl, owner_name, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+async function syncRelationalTables(conn, state) {
+  if (Array.isArray(state.students)) {
+    await conn.query('DELETE FROM student_profiles');
+    for (const s of state.students) {
+      await conn.execute(
+        `INSERT INTO student_profiles (id, display_name, major, grade, email_status, account_status, verification_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          String(s.id),
+          String(s.displayName),
+          String(s.major),
+          String(s.grade),
+          String(s.emailStatus),
+          String(s.accountStatus),
+          String(s.verificationStatus),
+        ]
+      );
+    }
+  }
+
+  if (Array.isArray(state.partners)) {
+    await conn.query('DELETE FROM partner_organizations');
+    for (const p of state.partners) {
+      await conn.execute(
+        `INSERT INTO partner_organizations (id, name, sector, location, account_status, verification_status)
+         VALUES (?, ?, ?, ?, ?, ?)`,
         [
           String(p.id),
-          String(p.title),
-          String(p.categoryId),
-          String(p.major),
-          String(p.status),
-          Number(p.selfReadinessLevel || 1),
-          p.verifiedReadinessLevel === null || p.verifiedReadinessLevel === undefined
+          String(p.name),
+          String(p.sector),
+          String(p.location),
+          String(p.accountStatus),
+          String(p.verificationStatus),
+        ]
+      );
+    }
+  }
+
+  if (Array.isArray(state.projects)) {
+    await conn.query('DELETE FROM projects');
+    for (const prj of state.projects) {
+      await conn.execute(
+        `INSERT INTO projects (id, slug, title, category_id, major, ownership_type, owner_display_name, self_readiness_level, verified_readiness_level, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          String(prj.id),
+          String(prj.slug || prj.id),
+          String(prj.title),
+          String(prj.categoryId),
+          String(prj.major),
+          String(prj.ownershipType || 'individual'),
+          String(prj.ownerDisplayName || 'Siswa Demo'),
+          Number(prj.selfReadinessLevel || 1),
+          prj.verifiedReadinessLevel === null || prj.verifiedReadinessLevel === undefined
             ? null
-            : Number(p.verifiedReadinessLevel),
-          String(p.ownerDisplayName || 'Siswa Demo'),
+            : Number(prj.verifiedReadinessLevel),
+          String(prj.status),
         ]
       );
     }
   }
 
   if (Array.isArray(state.partnerNeeds)) {
-    await client.query('DELETE FROM karyalab_partner_needs');
+    await conn.query('DELETE FROM partner_needs');
     for (const n of state.partnerNeeds) {
-      await client.query(
-        `INSERT INTO karyalab_partner_needs (id, title, partner_name, category_id, status, priority, min_rl, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())`,
+      await conn.execute(
+        `INSERT INTO partner_needs (id, partner_id, partner_name, title, category_id, priority, min_readiness_level, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           String(n.id),
-          String(n.title),
+          String(n.partnerId),
           String(n.partnerName),
+          String(n.title),
           String(n.categoryId),
-          String(n.status),
           String(n.priority),
           Number(n.minReadinessLevel || 1),
+          String(n.status),
+        ]
+      );
+    }
+  }
+
+  if (Array.isArray(state.collaborations)) {
+    await conn.query('DELETE FROM collaboration_requests');
+    for (const c of state.collaborations) {
+      const activeConsents = Array.isArray(c.consents)
+        ? c.consents.filter((cn) => !cn.revoked).length
+        : 0;
+      await conn.execute(
+        `INSERT INTO collaboration_requests (id, project_id, partner_id, collaboration_type, status, active_consent_count)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          String(c.id),
+          String(c.projectId),
+          String(c.partnerId),
+          String(c.type),
+          String(c.status),
+          activeConsents,
         ]
       );
     }
@@ -141,16 +276,16 @@ async function syncRelationalTables(client, state) {
 
   if (Array.isArray(state.auditLogs)) {
     for (const log of state.auditLogs) {
-      await client.query(
-        `INSERT INTO karyalab_audit_logs (id, occurred_at, actor_name, actor_role, object_type, object_label, action, outcome, reason)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         ON CONFLICT (id) DO NOTHING`,
+      await conn.execute(
+        `INSERT IGNORE INTO audit_logs (id, occurred_at, actor_name, actor_role, object_type, object_id, object_label, action, outcome, reason)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           String(log.id),
-          new Date(log.occurredAt || Date.now()).toISOString(),
+          toMysqlDateTime(log.occurredAt),
           String(log.actorName),
           String(log.actorRole),
           String(log.objectType),
+          String(log.objectId),
           String(log.objectLabel),
           String(log.action),
           String(log.outcome),
@@ -227,17 +362,23 @@ const server = http.createServer(async (req, res) => {
   if (urlPath === '/api/health' && req.method === 'GET') {
     try {
       if (pool && dbReady) {
-        const [pRes, nRes, aRes] = await Promise.all([
-          pool.query('SELECT COUNT(*)::int AS count FROM karyalab_projects'),
-          pool.query('SELECT COUNT(*)::int AS count FROM karyalab_partner_needs'),
-          pool.query('SELECT COUNT(*)::int AS count FROM karyalab_audit_logs'),
+        const [[pRow], [nRow], [aRow], [sRow], [oRow], [cRow]] = await Promise.all([
+          pool.query('SELECT COUNT(*) AS count FROM projects'),
+          pool.query('SELECT COUNT(*) AS count FROM partner_needs'),
+          pool.query('SELECT COUNT(*) AS count FROM audit_logs'),
+          pool.query('SELECT COUNT(*) AS count FROM student_profiles'),
+          pool.query('SELECT COUNT(*) AS count FROM partner_organizations'),
+          pool.query('SELECT COUNT(*) AS count FROM collaboration_requests'),
         ]);
         return sendJson(res, 200, {
           ok: true,
-          database: 'postgresql',
-          projects: pRes.rows[0].count,
-          partnerNeeds: nRes.rows[0].count,
-          auditLogs: aRes.rows[0].count,
+          database: 'mysql',
+          students: Number(sRow[0].count),
+          partners: Number(oRow[0].count),
+          projects: Number(pRow[0].count),
+          partnerNeeds: Number(nRow[0].count),
+          collaborations: Number(cRow[0].count),
+          auditLogs: Number(aRow[0].count),
           timestamp: new Date().toISOString(),
         });
       }
@@ -257,16 +398,16 @@ const server = http.createServer(async (req, res) => {
   if (urlPath === '/api/state' && req.method === 'GET') {
     try {
       if (pool && dbReady) {
-        const result = await pool.query('SELECT payload, updated_at FROM karyalab_app_state WHERE id = $1', ['primary']);
-        if (result.rows.length > 0) {
+        const [rows] = await pool.execute('SELECT payload, updated_at FROM app_state WHERE id = ?', ['primary']);
+        if (Array.isArray(rows) && rows.length > 0) {
           return sendJson(res, 200, {
             exists: true,
-            source: 'postgresql',
-            updatedAt: result.rows[0].updated_at,
-            state: result.rows[0].payload,
+            source: 'mysql',
+            updatedAt: rows[0].updated_at,
+            state: JSON.parse(rows[0].payload),
           });
         }
-        return sendJson(res, 200, { exists: false, source: 'postgresql', state: null });
+        return sendJson(res, 200, { exists: false, source: 'mysql', state: null });
       }
       return sendJson(res, 200, {
         exists: memoryState !== null,
@@ -286,24 +427,24 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, error: 'Struktur state KaryaLab tidak valid.' });
       }
       if (pool && dbReady) {
-        const client = await pool.connect();
+        const conn = await pool.getConnection();
         try {
-          await client.query('BEGIN');
-          await client.query(
-            `INSERT INTO karyalab_app_state (id, payload, updated_at)
-             VALUES ('primary', $1::jsonb, NOW())
-             ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
+          await conn.beginTransaction();
+          await conn.execute(
+            `INSERT INTO app_state (id, payload)
+             VALUES ('primary', ?)
+             ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = CURRENT_TIMESTAMP`,
             [JSON.stringify(nextState)]
           );
-          await syncRelationalTables(client, nextState);
-          await client.query('COMMIT');
+          await syncRelationalTables(conn, nextState);
+          await conn.commit();
         } catch (txErr) {
-          await client.query('ROLLBACK');
+          await conn.rollback();
           throw txErr;
         } finally {
-          client.release();
+          conn.release();
         }
-        return sendJson(res, 200, { ok: true, source: 'postgresql' });
+        return sendJson(res, 200, { ok: true, source: 'mysql' });
       }
       memoryState = nextState;
       return sendJson(res, 200, { ok: true, source: 'memory-fallback' });
@@ -315,9 +456,12 @@ const server = http.createServer(async (req, res) => {
   if (urlPath === '/api/reset' && req.method === 'POST') {
     try {
       if (pool && dbReady) {
-        await pool.query('DELETE FROM karyalab_app_state WHERE id = $1', ['primary']);
-        await pool.query('DELETE FROM karyalab_projects');
-        await pool.query('DELETE FROM karyalab_partner_needs');
+        await pool.execute('DELETE FROM app_state WHERE id = ?', ['primary']);
+        await pool.query('DELETE FROM collaboration_requests');
+        await pool.query('DELETE FROM partner_needs');
+        await pool.query('DELETE FROM projects');
+        await pool.query('DELETE FROM partner_organizations');
+        await pool.query('DELETE FROM student_profiles');
       }
       memoryState = null;
       return sendJson(res, 200, { ok: true });
@@ -331,31 +475,23 @@ const server = http.createServer(async (req, res) => {
 
 async function start() {
   if (pool) {
-    let retries = 5;
-    let triedNoSsl = false;
+    let retries = 8;
     while (retries > 0) {
       try {
         await ensureSchema();
         break;
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (!triedNoSsl && msg.toLowerCase().includes('ssl')) {
-          triedNoSsl = true;
-          await pool.end().catch(() => {});
-          pool = createPgPool(false);
-          continue;
-        }
         retries -= 1;
-        console.error(`[KaryaLab] DB init retry (${retries} left):`, msg);
-        if (retries > 0) await new Promise((r) => setTimeout(r, 2000));
+        console.error(`[KaryaLab] MySQL init retry (${retries} left):`, err instanceof Error ? err.message : err);
+        if (retries > 0) await new Promise((r) => setTimeout(r, 2500));
       }
     }
   } else {
-    console.log('[KaryaLab] DATABASE_URL tidak diset; menjalankan mode fallback memori.');
+    console.log('[KaryaLab] MYSQL_URL tidak diset; menjalankan mode fallback memori.');
   }
 
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[KaryaLab] Server listening on http://0.0.0.0:${PORT} (DB: ${dbReady ? 'PostgreSQL' : 'Fallback'})`);
+    console.log(`[KaryaLab] Server listening on http://0.0.0.0:${PORT} (DB: ${dbReady ? 'MySQL' : 'Fallback'})`);
   });
 }
 
