@@ -197,6 +197,20 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+function sanitizeHttpUrl(raw?: string): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function loadInitialState(): KaryaLabState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -602,8 +616,8 @@ export const KaryaLabProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       targetUsers: input.targetUsers.trim() || 'Pengguna sasaran lokal',
       uniqueValue: input.uniqueValue.trim() || 'Dirancang dari kebutuhan lapangan siswa/UMKM.',
       technologies: input.technologies.filter(Boolean),
-      demoUrl: input.demoUrl?.trim() || undefined,
-      repositoryUrl: input.repositoryUrl?.trim() || undefined,
+      demoUrl: sanitizeHttpUrl(input.demoUrl),
+      repositoryUrl: sanitizeHttpUrl(input.repositoryUrl),
       documentationSummary: input.documentationSummary.trim() || 'Dokumentasi ringkas karya.',
       contributors: [
         {
