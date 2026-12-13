@@ -29,8 +29,14 @@ let memoryState = null;
 
 function createMysqlPool() {
   if (MYSQL_URL) {
+    const parsed = new URL(MYSQL_URL);
     return mysql.createPool({
-      uri: MYSQL_URL,
+      host: parsed.hostname,
+      port: Number(parsed.port || 3306),
+      user: decodeURIComponent(parsed.username),
+      password: decodeURIComponent(parsed.password),
+      database: parsed.pathname.replace(/^\//, '') || 'railway',
+      ssl: { rejectUnauthorized: false },
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
@@ -44,6 +50,7 @@ function createMysqlPool() {
       user: process.env.MYSQLUSER,
       password: process.env.MYSQLPASSWORD || '',
       database: process.env.MYSQLDATABASE,
+      ssl: { rejectUnauthorized: false },
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
