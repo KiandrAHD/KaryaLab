@@ -23,7 +23,7 @@ import type {
 } from '../domain/types';
 
 const STORAGE_KEY = 'karyalab_prototype_state_v1';
-const THEME_KEY = 'karyalab_theme_v1';
+const THEME_KEY = 'karyalab_theme_v2';
 
 export type PageRoute =
   | 'home'
@@ -224,9 +224,9 @@ export const KaryaLabProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
       const saved = window.localStorage.getItem(THEME_KEY);
-      return saved === 'dark' ? 'dark' : 'light';
+      return saved === 'light' ? 'light' : 'dark';
     } catch {
-      return 'light';
+      return 'dark';
     }
   });
 
@@ -331,7 +331,15 @@ export const KaryaLabProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const toggleTheme = () => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  const toggleTheme = () => {
+    document.documentElement.setAttribute('data-theme-switching', 'true');
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        document.documentElement.removeAttribute('data-theme-switching');
+      });
+    });
+  };
 
   const triggerLoadingPreview = () => {
     setSimulatedError(null);

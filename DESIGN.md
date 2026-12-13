@@ -1,15 +1,14 @@
 # DESIGN.md: KaryaLab (SMK Telkom Purwokerto)
 
-## Direction (Swiss-Industrial B2B Reference: Dribbble Shot 26534406)
-- **Product:** KaryaLab connects curated student innovations at SMK Telkom Purwokerto with verified Readiness Levels and local Banyumas MSME/industry needs.
-- **Character:** Authoritative, industrial-precision, structured, and high-contrast.
-- **World:** Modern engineering lab and B2B industrial systems: obsidian black hero photography (`#0A0B0D`), pure architectural white grids (`#FFFFFF`), cool steel-slate data panels (`#363B44`), and disciplined cobalt engineering blue (`#0A33FF`) + studio teal (`#0D6A62`) verification markers.
+## Direction (21st.dev Folio / Ruixen UI Editorial Data-Intelligence Aesthetic)
+- **Product:** KaryaLab connects curated student innovations at SMK Telkom Purwokerto with verified Readiness Levels (RL1 to RL9), explainable rule-based Matchmaker scoring, and local Banyumas MSME/industry needs.
+- **Character:** Calm, editorial-meets-developer precision, hairline-structured, dark-first (`#0a0a0a`) with full Light Mode parity (`#ffffff`).
+- **Typography:** High-contrast editorial serif (`Newsreader`) for hero `h1` and split-header `h2` titles paired with `Geist` for workspace UI/body copy and `Geist Mono` for eyebrows, `RL1`-`RL9` tags, match scores, and audit metadata.
 - **Moments:**
-  1. Full-bleed low-key dark engineering hero (`public/assets/hero-industrial-lab.jpg`) paired with sharp rectangular CTAs and a live 3-metric strip computed from catalog state.
-  2. Cool slate-gray split showcase (`public/assets/industrial-hardware-showcase.jpg`) paired with interactive Readiness & Matchmaker 2x2 metrics.
-  3. Expandable Solutions Accordion synced live with technical `ProjectVisualPreview` schematics and the 4-stage `WorkflowBlueprint`.
-- **Signature:** Flush cobalt `#0A33FF` engineering CTA, `▪` micro-square eyebrow indices, sharp `2px`/`4px` rectangular geometry, and stepped 9-segment `RL1`-`RL9` Readiness Scale.
+  1. Centered serif hero over a restrained twilight horizon backdrop (`/assets/folio-horizon-dusk.jpg`) leading straight into an interactive live KaryaLab workspace table populated from MySQL/store state.
+  2. Joined 3-column verification bento and 2+3 asymmetric dot-grid bento showcasing layered student verification, rule-based Matchmaker weights, cross-category RL1-9 readiness, and append-only audit logs.
+  3. Interactive 4-tab workspace showcase (`Matchmaker Aturan`, `Analitik Readiness`, `Alur Kolaborasi & Consent`, `Direktori Karya`), categorized sticky-sidebar FAQs, atmospheric final CTA, and floating rounded footer card.
 
 ## Verified Palette (WCAG AA >= 4.5:1)
-- `#FFFFFF` on `#0A0B0D` (19.69:1), `#B8BCC4` on `#0A0B0D` (10.34:1), `#FFFFFF` on `#0A33FF` (7.17:1), `#0A33FF` on `#FFFFFF` (7.17:1), `#111315` on `#FFFFFF` (18.62:1), `#555A64` on `#FFFFFF` (6.92:1), `#FFFFFF` on `#363B44` (11.25:1), `#D5DAE2` on `#363B44` (8.02:1), `#0D6A62` on `#FFFFFF` (6.45:1).
-- Dark mode toggle (`[data-theme="dark"]`) keeps every inner page and workspace fully functional and high-contrast.
+- Dark Mode (default): `#fafafa` on `#0a0a0a` (19.1:1), `#a1a1a1` on `#0a0a0a` (7.6:1), `#171717` on `#fafafa` CTA (17.4:1), `#60a5fa` on `#121212` (7.6:1), `#34d399` on `#121212` (10.3:1), `#fbbf24` on `#121212` (11.3:1).
+- Light Mode: `#171717` on `#ffffff` (18.1:1), `#595959` on `#ffffff` (7.0:1), `#ffffff` on `#171717` CTA (18.1:1), `#2563eb` on `#ffffff` (5.17:1), `#047857` on `#ffffff` (5.48:1), `#b45309` on `#ffffff` (5.02:1).
