@@ -187,3 +187,14 @@ Semua migration `0001_01_01_*` s.d. `2026_12_14_100900_*` berjalan bersih (`php 
 - Run CI pertama di GitHub belum terverifikasi sampai commit ini di-push; cek dengan `gh run list --limit 3`.
 - Penghapusan jalur legacy (`server.mjs`, `railway.json`, `tests/security.test.mjs`) menunggu konfirmasi pemilik deployment.
 - Data uji E2E masih menumpuk di database aplikasi dev; pembersihan otomatis belum dibuat.
+
+### Verifikasi CI nyata (run pertama di GitHub)
+
+Run `49248970274` **gagal**. Dua bug pada skrip CI ditemukan dan diperbaiki, bukan diakali dengan melemahkan test:
+
+1. `scripts/ci-backend.sh` memanggil `php artisan key:generate` sebelum `composer install`, sehingga runner bersih gagal dengan `Failed opening required 'backend/vendor/autoload.php'`. Lokal tidak terlihat karena `vendor/` sudah ada. Perbaikan (`a150486`): `composer install` dijalankan lebih dulu, dan `tests/ci-workflow.test.mjs` sekarang mengunci urutan tersebut. Jalur runner bersih diverifikasi lokal dengan me-rename `backend/vendor` lalu menjalankan skrip (45 test lulus) sebelum `vendor` dipulihkan.
+2. `scripts/ci-backend.sh` mengekspor `APP_ENV=local`. PHPUnit tidak memaksa env dari `phpunit.xml`, jadi `APP_ENV=local` menang dan test login dijalankan dengan konfigurasi non-testing → `419` (CSRF). Root cause dipastikan dengan mengubah `APP_ENV` di `phpunit.xml` menjadi `local` secara lokal (reproduksi 419 persis), lalu dipulihkan. Perbaikan (`c68ff85`): skrip hanya mengekspor `DB_*`; `APP_ENV`/`MAIL_MAILER`/`QUEUE_CONNECTION` diserahkan ke `phpunit.xml`, dengan guard test baru.
+
+Run `49251774988` dan `49252904702` **sukses**: job `Backend (PHPUnit + MySQL)`, `Frontend (typecheck, unit, build)`, dan `E2E (Playwright + Laravel)` hijau (E2E `4 passed`). `e7ab40a` menaikkan action resmi ke runtime Node 24 (`checkout@v6`, `setup-node@v7`, `cache@v5`) sehingga peringatan deprecation Node 20 hilang.
+
+Job `e2e` memakai database terpisah `karyalab_e2e`, dan `scripts/ci-e2e-env.sh` menolak menjalankan `migrate:fresh` pada `karyalab`, `karyalab_testing`, `mysql`, `information_schema`, `performance_schema`, `sys` kecuali `CI_E2E_ALLOW_DESTRUCTIVE=1` diberikan — menjaga data pengembangan.
