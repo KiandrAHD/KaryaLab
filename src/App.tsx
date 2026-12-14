@@ -118,20 +118,6 @@ const AppContent: React.FC = () => {
                 Banyumas.
               </p>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-mono-code"
-                  style={{
-                    backgroundColor: 'var(--bg-subtle)',
-                    borderColor: 'var(--border-subtle)',
-                    color: 'var(--ink-primary)',
-                  }}
-                >
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  KL-PD-001 · MySQL 9 Live
-                </span>
-              </div>
-
               <div className="pt-1 flex flex-wrap gap-2">
                 <button
                   type="button"
