@@ -112,3 +112,42 @@ Semua migration `0001_01_01_*` s.d. `2026_12_14_100900_*` berjalan bersih (`php 
 - Milestone 6: Vitest + React Testing Library untuk `api.ts`/`contracts.ts`/auth flow, dan Playwright E2E terhadap backend Laravel nyata.
 - Milestone 7: GitHub Actions (backend + frontend + E2E), dokumentasi operasional, kesiapan produksi.
 - Belum diuji otomatis: alur login/registrasi end-to-end di browser (dijadwalkan di Milestone 6).
+
+---
+
+## Milestone 6 — Unit, Integrasi, dan E2E Frontend
+
+**Tanggal:** 2026-12-14
+**Commit:** 0300777 (`M6: uji unit, integrasi, dan E2E`)
+**Status:** selesai & terverifikasi (backend 45 test, Vitest 39 test, E2E 4 test hijau)
+
+### Implementasi
+- Vitest + React Testing Library (`vitest.config.ts`, `src/test/setup.ts`, `jsdom`):
+  - `src/lib/api.test.ts` — bootstrap CSRF, header `X-XSRF-TOKEN`, retry 419 sekali, pemetaan `ApiError` (401/403/404/422/5xx), envelope `{data}`.
+  - `src/lib/contracts.test.ts` — adapter resource Laravel → tipe domain, normalisasi enum/tanggal/`ReadinessLevel`, `adaptMatchResult`.
+  - `src/auth/AuthContext.test.tsx` — sesi awal `/auth/user`, login, logout, registrasi, kegagalan.
+  - `src/domain/guards.test.ts` — email ≠ identitas, verifikasi sekolah wajib, admin tidak melompati School Verifier, mitra harus Verified + Active, `Authorized` butuh consent aktif (termasuk consent dicabut/izin kosong), katalog publik menyembunyikan draft & kontributor belum konfirmasi, konstanta matchmaker.
+- `tests/domain.test.ts` (mengimpor `src/domain/seedData.ts` yang sudah dihapus) dihapus; `tests/security.test.mjs` tetap dipertahankan untuk jalur legacy `server.mjs`.
+- Matchmaker klien: `src/hooks/useMatchmakerRanks.ts` menjadi satu-satunya jalur peringkat (`fetchRank`, `buildRankQuery`, `weightKey`, `useMatchmakerRanks`). `MatchmakerPage`, `HomePage` (4 kebutuhan terbit), dan `FolioShowcaseTabs` (1 kebutuhan aktif) memakai hook yang sama.
+- `src/domain/matchmaker.ts` kini hanya menyimpan `DEFAULT_MATCH_WEIGHTS` + `MATCHMAKER_DISCLAIMER`; `evaluateMatch`, `rankProjectsForNeed`, tabel stop-word/sinonim dihapus — server (`MatchmakerService`) satu-satunya penghitung skor.
+- `backend/app/Http/Controllers/Api/AuthController.php`: `loginAfterRegistration()` (`session()->regenerate()` + `auth()->guard('web')->login()`) dipanggil di `registerStudent` dan `registerPartner`, sehingga SPA bisa langsung masuk workspace tanpa 401.
+- `src/pages/workspaces/StudentWorkspace.tsx` & `PartnerWorkspace.tsx`: penjaga render saat profil sesi belum ada di read-model (`Memuat profil ... dari server...`), diletakkan setelah semua hook agar urutan hook stabil.
+- Formulir karya siswa menambah field wajib `#prj-uniq` (`uniqueValue`) dan `#prj-doc` (`documentationSummary`) yang sebelumnya tidak ada sehingga simpan draft selalu 422.
+- `package.json` scripts: `test` (vitest run), `test:watch`, `test:e2e` (playwright test), `typecheck` (`tsc -b --pretty false`), `test:security`; `test:domain` (rusak) dihapus.
+
+### E2E (Playwright terhadap Laravel nyata)
+- `php artisan serve --host=0.0.0.0 --port=8000` di container PHP (port 8000 dipublikasikan via `lerd php:ports add 8000`), Vite proxy `changeOrigin: false` agar cookie Sanctum first-party.
+- `e2e/auth.spec.ts` — tamu diarahkan ke formulir masuk; registrasi siswa → logout → login ulang; kredensial salah tidak membuka workspace.
+- `e2e/workspace.spec.ts` — simpan draft karya lewat API, reload, data tetap ada (bukti mutasi server, bukan localStorage).
+
+### Testing
+- `cd backend && php artisan test` → 45 lulus, 183 assertion.
+- `npx vitest run` → 39 lulus di 4 berkas.
+- `npx tsc -b --pretty false` → bersih (berkas `*.test.ts` ikut diperiksa).
+- `npm run build` → sukses (`dist/assets/index-*.js` 498,98 kB; peringatan chunk > 500 kB hanya gzip 129,7 kB).
+- `npx playwright test` → 4 lulus.
+- Tidak ada konfigurasi ESLint di repo, jadi klaim "lint" tidak dibuat; cakupan statis = TypeScript strict.
+
+### Pekerjaan tersisa
+- Milestone 7: GitHub Actions (backend + frontend + E2E), dokumentasi operasional, kesiapan produksi.
+- Data uji E2E menumpuk di database dev MySQL (email unik `e2e.siswa.<ts>@example.sch.id`); belum ada pembersihan otomatis.
