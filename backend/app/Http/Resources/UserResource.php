@@ -19,9 +19,9 @@ class UserResource extends JsonResource
             'roles' => $this->roleNames(),
             'primary_role' => $this->primaryRole(),
             'permissions' => $this->permissionNames(),
-            'student_profile' => $this->whenLoaded('studentProfile', fn () => $this->studentProfile ? new StudentProfileResource($this->studentProfile) : null),
+            'student_profile' => $this->whenLoaded('studentProfile', fn () => $this->studentProfile ? new StudentResource($this->studentProfile) : null),
             'partner_organization' => $this->whenLoaded('partnerRepresentative', fn () => $this->partnerRepresentative?->organization
-                ? new PartnerOrganizationResource($this->partnerRepresentative->organization)
+                ? new PartnerResource($this->partnerRepresentative->organization)
                 : null),
         ];
     }

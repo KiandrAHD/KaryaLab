@@ -55,8 +55,9 @@ class AuthTest extends TestCase
             ->assertJsonPath('user.email', 'ayu@karyalab.test')
             ->assertJsonPath('user.account_status', 'Pending')
             ->assertJsonPath('user.email_verified', false)
-            ->assertJsonPath('user.student_profile.display_name', 'Ayu Pratama')
-            ->assertJsonPath('user.student_profile.verification_status', 'Awaiting School Validation');
+            // Resource domain memakai camelCase agar konsisten dengan tipe frontend.
+            ->assertJsonPath('user.student_profile.displayName', 'Ayu Pratama')
+            ->assertJsonPath('user.student_profile.verificationStatus', 'Awaiting School Validation');
 
         $this->assertDatabaseHas('users', [
             'email' => 'ayu@karyalab.test',

@@ -10,6 +10,9 @@ class CollaborationStatusHistory extends Model
 {
     use HasUlids;
 
+    /** Nama tabel ditetapkan migration (singular), bukan bentuk jamak default Eloquent. */
+    protected $table = 'collaboration_status_history';
+
     protected $fillable = [
         'collaboration_request_id', 'status', 'actor_user_id', 'actor_name', 'note', 'occurred_at',
     ];

@@ -10,6 +10,9 @@ class CollaborationProgress extends Model
 {
     use HasUlids;
 
+    /** Nama tabel ditetapkan migration (singular), bukan 'collaboration_progresses'. */
+    protected $table = 'collaboration_progress';
+
     protected $fillable = ['collaboration_request_id', 'actor_user_id', 'status', 'note', 'occurred_at'];
 
     protected function casts(): array
