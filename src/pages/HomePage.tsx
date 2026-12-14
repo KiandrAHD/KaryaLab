@@ -775,7 +775,7 @@ export const HomePage: React.FC = () => {
                       <div className="min-w-0">
                         <div className="text-xs font-medium truncate">{stu.displayName}</div>
                         <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
-                          {stu.major} · {stu.schoolReferenceCode}
+                          {stu.major} · {stu.verificationStatus}
                         </div>
                       </div>
                     </div>
