@@ -30,22 +30,22 @@ export const ReadinessMeter: React.FC<ReadinessMeterProps> = ({
         )}
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className="font-mono-code inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-xs font-medium border"
+            className="font-mono-code inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium border"
             style={{
               backgroundColor: verifiedLevel ? 'var(--brand-teal-soft)' : 'var(--bg-subtle)',
               color: verifiedLevel ? 'var(--brand-teal)' : 'var(--ink-secondary)',
-              borderColor: verifiedLevel ? 'rgba(20, 99, 94, 0.28)' : 'var(--border-subtle)',
+              borderColor: verifiedLevel ? 'rgba(36, 93, 74, 0.24)' : 'var(--border-subtle)',
             }}
           >
             {verifiedLevel && <CheckIcon className="w-3.5 h-3.5" />}
             <span>{verifiedLevel ? `Verified RL${verifiedLevel}` : 'Belum Diverifikasi'}</span>
           </span>
           <span
-            className="font-mono-code inline-flex items-center rounded-[6px] px-2 py-1 text-xs font-medium border"
+            className="font-mono-code inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border"
             style={{
               backgroundColor: 'var(--accent-ochre-soft)',
               color: 'var(--accent-ochre)',
-              borderColor: 'rgba(138, 82, 0, 0.25)',
+              borderColor: 'rgba(140, 90, 32, 0.22)',
             }}
           >
             Self RL{selfLevel}
@@ -125,17 +125,17 @@ export const StatusTag: React.FC<StatusTagProps> = ({ label, tone }) => {
     teal: {
       backgroundColor: 'var(--brand-teal-soft)',
       color: 'var(--brand-teal)',
-      borderColor: 'rgba(20, 99, 94, 0.25)',
+      borderColor: 'rgba(36, 93, 74, 0.22)',
     },
     crimson: {
       backgroundColor: 'var(--brand-crimson-soft)',
       color: 'var(--brand-crimson)',
-      borderColor: 'rgba(179, 38, 44, 0.25)',
+      borderColor: 'rgba(184, 64, 32, 0.22)',
     },
     ochre: {
       backgroundColor: 'var(--accent-ochre-soft)',
       color: 'var(--accent-ochre)',
-      borderColor: 'rgba(138, 82, 0, 0.25)',
+      borderColor: 'rgba(140, 90, 32, 0.22)',
     },
     neutral: {
       backgroundColor: 'var(--bg-subtle)',
@@ -146,7 +146,7 @@ export const StatusTag: React.FC<StatusTagProps> = ({ label, tone }) => {
 
   return (
     <span
-      className="inline-flex items-center rounded-[6px] px-2.5 py-1 text-xs font-medium border"
+      className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border"
       style={styles[tone]}
     >
       {label}

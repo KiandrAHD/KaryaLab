@@ -19,7 +19,7 @@ import {
 } from '../lib/contracts';
 import { useAuth } from '../auth/AuthContext';
 
-const THEME_KEY = 'karyalab_theme_v2';
+const THEME_KEY = 'karyalab_theme_v3';
 
 export type PageRoute =
   | 'home'
@@ -170,9 +170,9 @@ const KaryaLabContext = createContext<KaryaLabContextValue | null>(null);
 
 function readTheme(): 'light' | 'dark' {
   try {
-    return window.localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+    return window.localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 }
 

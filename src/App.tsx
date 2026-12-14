@@ -1,6 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AuthProvider } from './auth/AuthContext';
 import { KaryaLabProvider, useKaryaLab } from './store/KaryaLabContext';
 import { KaryaLabMark, Navbar } from './components/Navbar';
@@ -16,9 +18,15 @@ import { PartnerWorkspace } from './pages/workspaces/PartnerWorkspace';
 import { CuratorWorkspace, SchoolVerifierWorkspace } from './pages/workspaces/VerifierAndCuratorWorkspace';
 import { AdminWorkspace } from './pages/workspaces/AdminWorkspace';
 
+if (typeof window !== 'undefined') {
+  gsap.registerPlugin(ScrollTrigger);
+}
+
 const AppContent: React.FC = () => {
   const { route, role, selectedProjectId, navigate } = useKaryaLab();
   const lenisRef = useRef<Lenis | null>(null);
+  const footWordRef = useRef<HTMLSpanElement | null>(null);
+  const [scrollPct, setScrollPct] = useState(0);
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -30,6 +38,7 @@ const AppContent: React.FC = () => {
       touchMultiplier: 1.15,
       anchors: true,
     });
+    lenis.on('scroll', ScrollTrigger.update);
     lenisRef.current = lenis;
     return () => {
       lenis.destroy();
@@ -38,12 +47,55 @@ const AppContent: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    const updateScroll = () => {
+      const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      setScrollPct(Math.min(100, Math.max(0, Math.round((window.scrollY / docH) * 100))));
+    };
+    updateScroll();
+    window.addEventListener('scroll', updateScroll, { passive: true });
+    window.addEventListener('resize', updateScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateScroll);
+      window.removeEventListener('resize', updateScroll);
+    };
+  }, [route]);
+
+  useEffect(() => {
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { immediate: true });
     } else {
       window.scrollTo(0, 0);
     }
+    const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
+    return () => cancelAnimationFrame(raf);
   }, [route, selectedProjectId]);
+
+  useEffect(() => {
+    const fw = footWordRef.current;
+    if (!fw || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        fw,
+        { yPercent: 64 },
+        {
+          yPercent: 0,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: fw.parentElement,
+            start: 'top bottom',
+            end: 'bottom bottom',
+            scrub: true,
+          },
+        }
+      );
+    });
+    return () => ctx.revert();
+  }, [route]);
+
+  const scrollToTop = () => {
+    if (lenisRef.current) lenisRef.current.scrollTo(0);
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const renderPage = () => {
     switch (route) {
@@ -77,7 +129,7 @@ const AppContent: React.FC = () => {
     }
   };
 
-  const isFullBleed = route === 'home';
+  const isFullBleed = route !== 'workspace';
 
   return (
     <div className="min-h-dvh flex flex-col">
@@ -94,166 +146,137 @@ const AppContent: React.FC = () => {
         {renderPage()}
       </main>
 
-      {/* Rounded Floating Footer Card bergaya Folio */}
-      <footer className="mt-auto w-full px-4 sm:px-6 lg:px-8 pb-8 pt-6">
-        <div
-          className="mx-auto max-w-7xl rounded-3xl border p-8 sm:p-10 lg:p-12"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-          }}
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-            {/* Kolom Brand Kiri */}
-            <div className="lg:col-span-4 space-y-5">
-              <button
-                type="button"
-                onClick={() => navigate('home')}
-                className="flex items-center gap-2.5 cursor-pointer"
-                style={{ color: 'var(--ink-primary)' }}
-              >
-                <KaryaLabMark className="w-6 h-6" />
-                <span className="text-base font-semibold tracking-[-0.02em]">KaryaLab</span>
-              </button>
-
-              <p className="text-sm leading-relaxed max-w-sm" style={{ color: 'var(--ink-secondary)' }}>
-                Platform etalase inovasi siswa SMK Telkom Purwokerto untuk SDG 9: Industry, Innovation, and
-                Infrastructure. Menghubungkan karya terverifikasi RL1 sampai RL9 dengan kebutuhan UMKM dan industri
-                Banyumas.
-              </p>
-
-              <div className="pt-1 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => navigate('register')}
-                  className="btn-secondary !min-h-[36px] !py-1.5 !px-3.5 text-xs"
-                >
-                  Daftar Akun
-                </button>
-              </div>
-            </div>
-
-            {/* 4 Kolom Tautan Kanan */}
-            <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-8 text-sm">
-              <div className="space-y-3">
-                <p className="font-medium text-xs uppercase tracking-[0.08em]" style={{ color: 'var(--ink-primary)' }}>
-                  Platform
-                </p>
-                <ul className="space-y-2.5" style={{ color: 'var(--ink-secondary)' }}>
-                  <li>
-                    <button type="button" onClick={() => navigate('catalog')} className="hover:underline cursor-pointer">
-                      Katalog Karya
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => navigate('needs')} className="hover:underline cursor-pointer">
-                      Kebutuhan Mitra
-                    </button>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <button type="button" onClick={() => navigate('matchmaker')} className="hover:underline cursor-pointer">
-                      Matchmaker
-                    </button>
-                    <span className="folio-pill-blue text-[10px] font-medium px-1.5 py-0.5 rounded-full">Aturan</span>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => navigate('partners')} className="hover:underline cursor-pointer">
-                      Direktori Mitra
-                    </button>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="space-y-3">
-                <p className="font-medium text-xs uppercase tracking-[0.08em]" style={{ color: 'var(--ink-primary)' }}>
-                  Ruang Kerja
-                </p>
-                <ul className="space-y-2.5" style={{ color: 'var(--ink-secondary)' }}>
-                  <li>
-                    {/* Satu pintu: server menentukan dasbor sesuai peran akun yang masuk. */}
-                    <button type="button" onClick={() => navigate('workspace')} className="hover:underline cursor-pointer">
-                      Ruang Kerja Saya
-                    </button>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="space-y-3">
-                <p className="font-medium text-xs uppercase tracking-[0.08em]" style={{ color: 'var(--ink-primary)' }}>
-                  Ekosistem
-                </p>
-                <ul className="space-y-2.5" style={{ color: 'var(--ink-secondary)' }}>
-                  <li>
-                    <button type="button" onClick={() => navigate('catalog')} className="hover:underline cursor-pointer">
-                      Software & Aplikasi
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => navigate('catalog')} className="hover:underline cursor-pointer">
-                      Cybersecurity & Lab
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => navigate('catalog')} className="hover:underline cursor-pointer">
-                      IoT & Rekayasa
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => navigate('catalog')} className="hover:underline cursor-pointer">
-                      Multimedia & Desain
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => navigate('catalog')} className="hover:underline cursor-pointer">
-                      Bisnis Digital UMKM
-                    </button>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="space-y-3">
-                <p className="font-medium text-xs uppercase tracking-[0.08em]" style={{ color: 'var(--ink-primary)' }}>
-                  Tata Kelola
-                </p>
-                <ul className="space-y-2.5" style={{ color: 'var(--ink-secondary)' }}>
-                  <li>
-                    <button type="button" onClick={() => navigate('about')} className="hover:underline cursor-pointer">
-                      Rubrik RL1 sampai RL9
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => navigate('about')} className="hover:underline cursor-pointer">
-                      Kebijakan Hak Karya
-                    </button>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <button type="button" onClick={() => navigate('about')} className="hover:underline cursor-pointer">
-                      Consent Record
-                    </button>
-                    <span className="folio-pill-emerald text-[10px] font-medium px-1.5 py-0.5 rounded-full">Aktif</span>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => navigate('register')} className="hover:underline cursor-pointer">
-                      Registrasi Akun
-                    </button>
-                  </li>
-                </ul>
-              </div>
-            </div>
+      {/* Architectural Editorial Footer + Giant Scroll-Rising Clipped Serif Wordmark */}
+      <footer className="cnl-foot mt-auto">
+        <div className="cnl-foot-top">
+          <div className="cnl-foot-brand">
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="inline-flex items-center gap-2.5 text-lg font-bold tracking-[-0.03em] cursor-pointer"
+              style={{ color: 'var(--ink-primary)' }}
+            >
+              <KaryaLabMark className="w-6 h-6" />
+              <span>KaryaLab</span>
+            </button>
+            <p>
+              Etalase inovasi siswa untuk SDG 9: Industry, Innovation, and Infrastructure. Menghubungkan karya
+              terverifikasi RL1 sampai RL9 dengan kebutuhan nyata UMKM dan industri Banyumas.
+            </p>
+            <span className="cnl-status">Ekosistem Inovasi Siswa · Banyumas &amp; Purwokerto</span>
           </div>
 
-          <div
-            className="mt-10 pt-6 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs"
-            style={{ borderColor: 'var(--border-subtle)', color: 'var(--ink-secondary)' }}
-          >
-            <p>
-              SMK Telkom Purwokerto · Dokumen Perencanaan KL-PD-001. Data siswa dan mitra bertanda Demo/Contoh adalah
-              simulasi tanpa PII nyata.
-            </p>
-            <p className="font-mono-code shrink-0">Hak cipta karya tetap pada pencipta.</p>
+          <div className="cnl-foot-col">
+            <h4>Platform</h4>
+            <ul>
+              <li>
+                <button type="button" onClick={() => navigate('catalog')}>
+                  Katalog Karya
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('needs')}>
+                  Kebutuhan Mitra
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('matchmaker')}>
+                  Matchmaker 5 Bobot
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('partners')}>
+                  Direktori Mitra
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div className="cnl-foot-col">
+            <h4>Ekosistem</h4>
+            <ul>
+              <li>
+                <button type="button" onClick={() => navigate('catalog')}>
+                  Software &amp; Aplikasi
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('catalog')}>
+                  Cybersecurity &amp; Lab
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('catalog')}>
+                  IoT &amp; Rekayasa
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('catalog')}>
+                  Kriya &amp; Bisnis UMKM
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div className="cnl-foot-col">
+            <h4>Tata Kelola</h4>
+            <ul>
+              <li>
+                <button type="button" onClick={() => navigate('about')}>
+                  Rubrik RL1 sampai RL9
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('about')}>
+                  Hak Karya &amp; Consent
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('workspace')}>
+                  Ruang Kerja Peran
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('register')}>
+                  Daftar Siswa / Mitra
+                </button>
+              </li>
+            </ul>
           </div>
         </div>
+
+        <div className="cnl-foot-word" aria-hidden="true">
+          <span ref={footWordRef}>KaryaLab</span>
+        </div>
+
+        <div className="cnl-foot-bottom">
+          <span>Dokumen Perencanaan KL-PD-001 · Data bertanda Contoh/Demo bersifat simulasi tanpa PII nyata.</span>
+          <span className="font-mono-code">Hak cipta karya tetap pada pencipta.</span>
+        </div>
       </footer>
+
+      {/* Veltro Floating Bottom-Right Circular Scroll Progress / Back-to-Top Badge */}
+      {scrollPct > 4 && (
+        <button
+          type="button"
+          onClick={scrollToTop}
+          aria-label="Kembali ke atas halaman"
+          title={`Progres scroll ${scrollPct}% (klik untuk ke atas)`}
+          className="fixed bottom-5 right-5 z-40 w-11 h-11 rounded-full shadow-lg flex items-center justify-center font-mono-code text-[11px] font-semibold cursor-pointer border"
+          style={{
+            background: `conic-gradient(var(--brand-crimson) ${scrollPct * 3.6}deg, var(--bg-surface) 0deg)`,
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--ink-primary)',
+          }}
+        >
+          <span
+            className="w-8 h-8 rounded-full inline-flex items-center justify-center"
+            style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--ink-primary)' }}
+          >
+            {scrollPct >= 92 ? '↑' : `${scrollPct}%`}
+          </span>
+        </button>
+      )}
     </div>
   );
 };

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useKaryaLab } from '../store/KaryaLabContext';
 import { CATEGORIES, getCategoryById } from '../domain/readiness';
 import { useMatchmakerRanks } from '../hooks/useMatchmakerRanks';
-import { ProjectVisualPreview } from './ProjectVisualPreview';
+import { getProjectPhoto, ProjectVisualPreview } from './ProjectVisualPreview';
 import { ReadinessMeter } from './ReadinessMeter';
 import { CheckIcon } from './Icons';
 
@@ -87,7 +87,7 @@ export const FolioShowcaseTabs: React.FC = () => {
         </div>
         <div className="lg:col-span-5 lg:text-right">
           <p className="text-sm sm:text-base leading-relaxed lg:ml-auto max-w-md" style={{ color: 'var(--ink-secondary)' }}>
-            Setiap modul di bawah terhubung langsung ke state aplikasi dan skema MySQL KaryaLab, sehingga juri, siswa,
+            Setiap modul di bawah terhubung langsung ke data terverifikasi KaryaLab, sehingga juri, siswa,
             dan mitra bisa menguji alurnya secara nyata.
           </p>
         </div>
@@ -148,19 +148,14 @@ export const FolioShowcaseTabs: React.FC = () => {
             borderColor: 'var(--border-subtle)',
           }}
         >
-          <div className="flex items-center gap-2.5 text-xs font-mono-code" style={{ color: 'var(--ink-secondary)' }}>
-            <span className="inline-flex gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--border-strong)' }} />
-              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--border-strong)' }} />
-              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--border-strong)' }} />
-            </span>
-            <span className="ml-1">
-              karyalab / {activeTab === 'matchmaker' ? 'matchmaker-engine' : activeTab === 'analytics' ? 'readiness-analytics' : activeTab === 'pipeline' ? 'collaboration-consent' : 'project-inspector'}
+          <div className="flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
+            <span>
+              KaryaLab / {activeTab === 'matchmaker' ? 'Matchmaker Engine' : activeTab === 'analytics' ? 'Readiness Analytics' : activeTab === 'pipeline' ? 'Collaboration & Consent' : 'Project Inspector'}
             </span>
           </div>
           <div className="flex items-center gap-2">
             <span className="folio-pill-emerald text-[11px] font-mono-code px-2.5 py-0.5 rounded-full">
-              Data Live MySQL
+              Data Terverifikasi
             </span>
             <button
               type="button"
@@ -251,6 +246,18 @@ export const FolioShowcaseTabs: React.FC = () => {
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="font-mono-code text-xs px-2 py-0.5 rounded-md folio-pill-neutral">
                           #{rankIdx + 1}
+                        </span>
+                        <span
+                          className="w-10 h-6 rounded overflow-hidden border shrink-0 block"
+                          style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-elevated)' }}
+                        >
+                          <img
+                            src={getProjectPhoto(project.slug, project.categoryId).src}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-cover object-center"
+                          />
                         </span>
                         <button
                           type="button"
@@ -440,16 +447,16 @@ export const FolioShowcaseTabs: React.FC = () => {
                 </div>
               </div>
 
-              {/* Card 4: Ringkasan Entitas MySQL */}
+              {/* Card 4: Ringkasan Data Ekosistem */}
               <div
                 className="p-5 rounded-xl border grid grid-cols-2 gap-3"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
               >
                 {[
-                  { label: 'Mitra Terverifikasi', value: verifiedPartnerCount, pill: 'partner_organizations' },
-                  { label: 'Kebutuhan Publik', value: publishedNeeds.length, pill: 'partner_needs' },
-                  { label: 'Consent Aktif', value: activeConsentCount, pill: 'collaboration_requests' },
-                  { label: 'Catatan Audit Log', value: state.auditLogs.length, pill: 'audit_logs' },
+                  { label: 'Mitra Terverifikasi', value: verifiedPartnerCount, pill: 'Organisasi Mitra' },
+                  { label: 'Kebutuhan Publik', value: publishedNeeds.length, pill: 'Kebutuhan Terbuka' },
+                  { label: 'Consent Aktif', value: activeConsentCount, pill: 'Izin Kolaborasi' },
+                  { label: 'Catatan Audit Log', value: state.auditLogs.length, pill: 'Riwayat Audit' },
                 ].map((metric) => (
                   <div
                     key={metric.label}
@@ -648,7 +655,11 @@ export const FolioShowcaseTabs: React.FC = () => {
                 </button>
               </div>
 
-              <ProjectVisualPreview slug={activeProject.slug} categoryId={activeProject.categoryId} />
+              <ProjectVisualPreview
+                slug={activeProject.slug}
+                categoryId={activeProject.categoryId}
+                title={activeProject.title}
+              />
 
               <div className="p-4 rounded-xl border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                 <ReadinessMeter

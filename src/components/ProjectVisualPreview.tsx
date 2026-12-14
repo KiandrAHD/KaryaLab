@@ -1,258 +1,167 @@
 import React from 'react';
 import type { CategoryId } from '../domain/types';
 
+export interface ProjectPhotoMeta {
+  src: string;
+  alt: string;
+  label: string;
+}
+
+const PROJECT_PHOTOS = {
+  stoktani: {
+    src: '/assets/projects/stoktani-sawangan.jpg',
+    alt: 'Foto dokumentasi StokTani Sawangan, pencatatan stok bahan baku dan batch produksi keripik tempe',
+    label: 'Batch Produksi · Sawangan',
+  },
+  antrikantin: {
+    src: '/assets/projects/antrikantin-panjaitan.jpg',
+    alt: 'Foto dokumentasi AntriKantin Panjaitan, sistem antrean dan prapesan kantin sekolah',
+    label: 'Antrean Kantin · Panjaitan',
+  },
+  jaringaman: {
+    src: '/assets/projects/jaringaman-audit-wifi.jpg',
+    alt: 'Foto dokumentasi JariNgaman Audit Wi-Fi, perangkat switch jaringan dan audit segmentasi Wi-Fi',
+    label: 'Audit Jaringan · Lab TJKT',
+  },
+  sirekap: {
+    src: '/assets/projects/sirekap-gula-semut.jpg',
+    alt: 'Foto dokumentasi SiRekap Gula Semut, pencatatan pasokan dan rekap mutu gula semut Banyumas',
+    label: 'Rekap Koperasi · Cilongok',
+  },
+  iotAir: {
+    src: '/assets/projects/papan-pantau-iot-air.jpg',
+    alt: 'Foto dokumentasi Papan Pantau Kualitas Air, perangkat sensor ESP32 dan probe kualitas air',
+    label: 'Sensor IoT · Lab Rekayasa',
+  },
+  kriya: {
+    src: '/assets/projects/etalase-kriya-banyumas.jpg',
+    alt: 'Foto dokumentasi Etalase Kriya Banyumas, kain batik tulis dan anyaman bambu kerajinan lokal',
+    label: 'Katalog Kriya · Sokaraja',
+  },
+  kolamBudidaya: {
+    src: '/assets/needs/kolam-budidaya-air.jpg',
+    alt: 'Foto kolam budidaya ikan air tawar skala kecil di pedesaan',
+    label: 'Kolam Budidaya · Banyumas',
+  },
+  kopiBanyumas: {
+    src: '/assets/partners/kopi-banyumas.jpg',
+    alt: 'Foto biji kopi sangrai dan karung goni kopi UMKM lokal',
+    label: 'UMKM Kopi · Banyumas',
+  },
+  banyumasHorizon: {
+    src: '/assets/folio-horizon-dusk.jpg',
+    alt: 'Foto siluet Gunung Slamet pada senja di kawasan Banyumas Purwokerto',
+    label: 'Ekosistem Lokal · Banyumas',
+  },
+} as const satisfies Record<string, ProjectPhotoMeta>;
+
+const CATEGORY_FALLBACK: Record<CategoryId, ProjectPhotoMeta> = {
+  software: PROJECT_PHOTOS.stoktani,
+  ai_data: PROJECT_PHOTOS.antrikantin,
+  cybersecurity: PROJECT_PHOTOS.jaringaman,
+  iot_engineering: PROJECT_PHOTOS.iotAir,
+  multimedia_design: PROJECT_PHOTOS.kriya,
+  digital_business: PROJECT_PHOTOS.sirekap,
+  social_env: PROJECT_PHOTOS.kolamBudidaya,
+};
+
+// shortcut: slug-to-static-asset map; upgrade to API media URLs once backend exposes project thumbnails
+export function getProjectPhoto(slug: string, categoryId: CategoryId): ProjectPhotoMeta {
+  const s = slug.toLowerCase();
+  if (s.includes('stoktani')) return PROJECT_PHOTOS.stoktani;
+  if (s.includes('antrikantin') || s.includes('antrekantin')) return PROJECT_PHOTOS.antrikantin;
+  if (s.includes('jaringaman') || s.includes('netaudit') || s.includes('wifi')) return PROJECT_PHOTOS.jaringaman;
+  if (s.includes('sirekap') || s.includes('gula-semut')) return PROJECT_PHOTOS.sirekap;
+  if (s.includes('papan-pantau') || s.includes('iot-air') || s.includes('pantausuhu')) return PROJECT_PHOTOS.iotAir;
+  if (s.includes('etalase-kriya') || s.includes('kriya') || s.includes('kemasanlokal')) return PROJECT_PHOTOS.kriya;
+  return CATEGORY_FALLBACK[categoryId] ?? PROJECT_PHOTOS.stoktani;
+}
+
+export function getNeedPhoto(title: string, categoryId: CategoryId): ProjectPhotoMeta {
+  const t = title.toLowerCase();
+  if (t.includes('kolam') || t.includes('budidaya') || t.includes('kualitas air')) return PROJECT_PHOTOS.kolamBudidaya;
+  if (t.includes('stok') || t.includes('keripik') || t.includes('tempe')) return PROJECT_PHOTOS.stoktani;
+  if (t.includes('antrean') || t.includes('kantin')) return PROJECT_PHOTOS.antrikantin;
+  if (t.includes('gula') || t.includes('koperasi')) return PROJECT_PHOTOS.sirekap;
+  if (t.includes('wi-fi') || t.includes('wifi') || t.includes('jaringan')) return PROJECT_PHOTOS.jaringaman;
+  if (t.includes('kriya') || t.includes('batik') || t.includes('kemasan')) return PROJECT_PHOTOS.kriya;
+  return CATEGORY_FALLBACK[categoryId] ?? PROJECT_PHOTOS.banyumasHorizon;
+}
+
+export function getPartnerPhoto(name: string, sector: string): ProjectPhotoMeta {
+  const hay = `${name} ${sector}`.toLowerCase();
+  if (hay.includes('kopi') || hay.includes('coffee')) return PROJECT_PHOTOS.kopiBanyumas;
+  if (hay.includes('sawangan') || hay.includes('keripik') || hay.includes('pangan')) return PROJECT_PHOTOS.stoktani;
+  if (hay.includes('cilongok') || hay.includes('gula') || hay.includes('agro')) return PROJECT_PHOTOS.sirekap;
+  if (hay.includes('kantin') || hay.includes('panjaitan') || hay.includes('pendidikan')) return PROJECT_PHOTOS.antrikantin;
+  if (hay.includes('batik') || hay.includes('kriya') || hay.includes('sokaraja')) return PROJECT_PHOTOS.kriya;
+  return PROJECT_PHOTOS.banyumasHorizon;
+}
+
 interface ProjectVisualPreviewProps {
   slug: string;
   categoryId: CategoryId;
+  title?: string;
   compact?: boolean;
+  variant?: 'card' | 'showcase' | 'hero';
+  decorative?: boolean;
 }
 
-/**
- * Pratinjau mini antarmuka dan skema produk spesifik per karya siswa (bukan dekorasi abstrak).
- * Memberi konteks visual langsung pada kartu katalog dan etalase Bento bergaya Dribbble.
- */
 export const ProjectVisualPreview: React.FC<ProjectVisualPreviewProps> = ({
   slug,
   categoryId,
+  title,
   compact = false,
+  variant,
+  decorative = false,
 }) => {
-  const heightClass = compact ? 'h-36' : 'h-44';
+  const photo = getProjectPhoto(slug, categoryId);
+  const resolvedVariant = variant ?? (compact ? 'card' : 'showcase');
+  const heightClass =
+    resolvedVariant === 'hero'
+      ? 'h-56 sm:h-72 lg:h-80'
+      : resolvedVariant === 'card'
+        ? 'h-48 sm:h-52'
+        : 'h-56 sm:h-64';
 
-  if (slug.includes('stoktani')) {
-    const items = [
-      { name: 'Kedelai lokal', pct: 82, qty: '64 kg', warn: false },
-      { name: 'Minyak goreng', pct: 28, qty: '11 L (Min)', warn: true },
-      { name: 'Tepung beras', pct: 65, qty: '26 kg', warn: false },
-    ];
-    return (
-      <div
-        className={`${heightClass} w-full rounded-[10px] border p-3.5 flex flex-col justify-between overflow-hidden`}
-        style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
-        aria-hidden="true"
-      >
-        <div className="flex items-center justify-between text-[11px] font-mono-code">
-          <span style={{ color: 'var(--ink-secondary)' }}>Batch #B-14 · Sawangan</span>
-          <span
-            className="rounded px-1.5 py-0.5 font-medium"
-            style={{ backgroundColor: 'var(--brand-crimson-soft)', color: 'var(--brand-crimson)' }}
-          >
-            1 bahan menipis
-          </span>
-        </div>
-        <div className="space-y-2">
-          {items.map((item) => (
-            <div key={item.name} className="space-y-1">
-              <div className="flex justify-between text-[11px]">
-                <span style={{ color: 'var(--ink-primary)' }}>{item.name}</span>
-                <span className="font-mono-code" style={{ color: item.warn ? 'var(--brand-crimson)' : 'var(--ink-secondary)' }}>
-                  {item.qty}
-                </span>
-              </div>
-              <div className="h-1.5 w-full rounded-[3px]" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-                <div
-                  className="h-full rounded-[3px]"
-                  style={{
-                    width: `${item.pct}%`,
-                    backgroundColor: item.warn ? 'var(--brand-crimson)' : 'var(--brand-teal)',
-                  }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (slug.includes('antrekantin')) {
-    const tickets = [
-      { code: 'A-14', state: 'Siap Ambil', active: true },
-      { code: 'A-15', state: 'Disiapkan', active: false },
-      { code: 'A-16', state: 'Menunggu', active: false },
-    ];
-    return (
-      <div
-        className={`${heightClass} w-full rounded-[10px] border p-3.5 flex flex-col justify-between overflow-hidden`}
-        style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
-        aria-hidden="true"
-      >
-        <div className="flex items-center justify-between text-[11px] font-mono-code">
-          <span style={{ color: 'var(--ink-secondary)' }}>Istirahat 09:45 · Gerai 02</span>
-          <span style={{ color: 'var(--brand-teal)' }}>QRIS Terverifikasi</span>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {tickets.map((t) => (
-            <div
-              key={t.code}
-              className="rounded-[8px] border p-2.5 text-center space-y-1"
-              style={{
-                backgroundColor: t.active ? 'var(--brand-teal-soft)' : 'var(--bg-surface)',
-                borderColor: t.active ? 'var(--brand-teal)' : 'var(--border-subtle)',
-              }}
-            >
-              <div className="font-mono-code text-base font-medium" style={{ color: 'var(--ink-primary)' }}>
-                {t.code}
-              </div>
-              <div
-                className="text-[10px] font-medium"
-                style={{ color: t.active ? 'var(--brand-teal)' : 'var(--ink-secondary)' }}
-              >
-                {t.state}
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="flex items-center justify-between text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-          <span>Estimasi tunggu rata-rata</span>
-          <span className="font-mono-code font-medium" style={{ color: 'var(--ink-primary)' }}>
-            3 menit
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  if (slug.includes('netaudit')) {
-    return (
-      <div
-        className={`${heightClass} w-full rounded-[10px] border p-3.5 flex flex-col justify-between overflow-hidden`}
-        style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
-        aria-hidden="true"
-      >
-        <div className="flex items-center justify-between text-[11px] font-mono-code">
-          <span style={{ color: 'var(--ink-secondary)' }}>Audit Segmentasi Router</span>
-          <span style={{ color: 'var(--brand-teal)' }}>16/18 Lulus</span>
-        </div>
-        <svg viewBox="0 0 280 76" className="w-full h-16" fill="none">
-          <rect x="4" y="24" width="66" height="28" rx="6" fill="var(--bg-surface)" stroke="var(--border-strong)" />
-          <text x="37" y="42" textAnchor="middle" fontSize="10" fill="var(--ink-primary)" fontFamily="IBM Plex Mono, monospace">
-            Router
-          </text>
-          <path d="M70 34 C105 34, 105 16, 138 16" stroke="var(--brand-teal)" strokeWidth="1.6" />
-          <path d="M70 42 C105 42, 105 60, 138 60" stroke="var(--accent-ochre-bar)" strokeWidth="1.6" strokeDasharray="4 3" />
-          <rect x="138" y="4" width="136" height="24" rx="6" fill="var(--brand-teal-soft)" stroke="var(--brand-teal)" />
-          <text x="206" y="20" textAnchor="middle" fontSize="9.5" fill="var(--brand-teal)" fontFamily="IBM Plex Mono, monospace">
-            VLAN Kasir (Terkunci)
-          </text>
-          <rect x="138" y="48" width="136" height="24" rx="6" fill="var(--bg-surface)" stroke="var(--border-subtle)" />
-          <text x="206" y="64" textAnchor="middle" fontSize="9.5" fill="var(--ink-secondary)" fontFamily="IBM Plex Mono, monospace">
-            Wi-Fi Tamu (Terpisah)
-          </text>
-        </svg>
-        <div className="flex justify-between text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-          <span>Simulasi deteksi tautan phishing</span>
-          <span className="font-mono-code" style={{ color: 'var(--ink-primary)' }}>
-            Aktif
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  if (slug.includes('pantausuhu')) {
-    return (
-      <div
-        className={`${heightClass} w-full rounded-[10px] border p-3.5 flex flex-col justify-between overflow-hidden`}
-        style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
-        aria-hidden="true"
-      >
-        <div className="flex items-center justify-between text-[11px] font-mono-code">
-          <span style={{ color: 'var(--ink-secondary)' }}>Ruang Pengering · Log Lokal</span>
-          <span style={{ color: 'var(--brand-teal)' }}>56.4 C · Stabil</span>
-        </div>
-        <svg viewBox="0 0 280 72" className="w-full h-16" fill="none">
-          <rect x="0" y="16" width="280" height="26" fill="var(--brand-teal-soft)" opacity="0.65" />
-          <line x1="0" y1="16" x2="280" y2="16" stroke="var(--brand-teal)" strokeDasharray="3 3" strokeOpacity="0.45" />
-          <line x1="0" y1="42" x2="280" y2="42" stroke="var(--brand-teal)" strokeDasharray="3 3" strokeOpacity="0.45" />
-          <path
-            d="M4 54 L42 46 L82 34 L124 27 L166 29 L208 24 L246 28 L276 26"
-            stroke="var(--brand-teal)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <circle cx="276" cy="26" r="3.5" fill="var(--brand-teal)" />
-        </svg>
-        <div className="flex justify-between text-[11px] font-mono-code" style={{ color: 'var(--ink-secondary)' }}>
-          <span>06:00</span>
-          <span>Target 52-60 C</span>
-          <span>18:00</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (slug.includes('kemasanlokal') || categoryId === 'multimedia_design') {
-    return (
-      <div
-        className={`${heightClass} w-full rounded-[10px] border p-3.5 flex flex-col justify-between overflow-hidden`}
-        style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
-        aria-hidden="true"
-      >
-        <div className="flex items-center justify-between text-[11px] font-mono-code">
-          <span style={{ color: 'var(--ink-secondary)' }}>Pola Cetak 300 DPI · CMYK</span>
-          <span style={{ color: 'var(--accent-ochre)' }}>Hemat Tinta</span>
-        </div>
-        <div className="grid grid-cols-12 gap-2 items-stretch flex-1 my-2">
-          <div
-            className="col-span-5 rounded-[6px] border border-dashed p-2 flex flex-col justify-between"
-            style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-surface)' }}
-          >
-            <span className="font-serif-display text-xs">Pouch 150g</span>
-            <span className="font-mono-code text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-              14 x 22 cm
-            </span>
-          </div>
-          <div
-            className="col-span-7 rounded-[6px] border p-2.5 flex flex-col justify-between"
-            style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-surface)' }}
-          >
-            <div className="flex justify-between items-center">
-              <span className="text-[11px] font-medium">Label PIRT & Gizi</span>
-              <span className="h-2.5 w-8 rounded-[2px]" style={{ backgroundColor: 'var(--brand-crimson)' }} />
-            </div>
-            <div className="space-y-1">
-              <div className="h-1.5 w-4/5 rounded-[2px]" style={{ backgroundColor: 'var(--bg-subtle)' }} />
-              <div className="h-1.5 w-3/5 rounded-[2px]" style={{ backgroundColor: 'var(--bg-subtle)' }} />
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const altText = decorative
+    ? ''
+    : title
+      ? `Foto dokumentasi karya ${title}`
+      : photo.alt;
 
   return (
     <div
-      className={`${heightClass} w-full rounded-[10px] border p-3.5 flex flex-col justify-between overflow-hidden`}
-      style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
-      aria-hidden="true"
+      className={`${heightClass} w-full rounded-[10px] border overflow-hidden relative select-none`}
+      style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
     >
-      <div className="flex items-center justify-between text-[11px] font-mono-code">
-        <span style={{ color: 'var(--ink-secondary)' }}>Simulasi Skenario Biaya</span>
-        <span style={{ color: 'var(--brand-teal)' }}>Titik Impas</span>
-      </div>
-      <div className="grid grid-cols-2 gap-2.5 my-1">
-        <div className="rounded-[8px] border p-2.5" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
-          <div className="text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-            Bahan normal
-          </div>
-          <div className="font-mono-code text-sm font-medium mt-0.5">Margin 24%</div>
-        </div>
-        <div
-          className="rounded-[8px] border p-2.5"
-          style={{ backgroundColor: 'var(--accent-ochre-soft)', borderColor: 'rgba(138,82,0,0.28)' }}
-        >
-          <div className="text-[10px]" style={{ color: 'var(--accent-ochre)' }}>
-            Minyak +15%
-          </div>
-          <div className="font-mono-code text-sm font-medium mt-0.5" style={{ color: 'var(--ink-primary)' }}>
-            Margin 18%
-          </div>
-        </div>
-      </div>
-      <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-        Penyesuaian harga jual atau takaran kemasan terhitung otomatis
-      </div>
+      <img
+        src={photo.src}
+        alt={altText}
+        loading={resolvedVariant === 'hero' ? 'eager' : 'lazy'}
+        fetchPriority={resolvedVariant === 'hero' ? 'high' : undefined}
+        decoding="async"
+        className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+      />
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(10, 10, 10, 0.04) 40%, rgba(10, 10, 10, 0.72) 100%)',
+        }}
+        aria-hidden="true"
+      />
+      <span
+        className="pointer-events-none absolute bottom-3 left-3 font-mono-code text-[11px] px-2.5 py-1 rounded-md backdrop-blur-sm border"
+        style={{
+          backgroundColor: 'rgba(10, 10, 10, 0.68)',
+          borderColor: 'rgba(255, 255, 255, 0.14)',
+          color: '#fafafa',
+        }}
+        aria-hidden="true"
+      >
+        {photo.label}
+      </span>
     </div>
   );
 };
