@@ -46,6 +46,20 @@ test('playwright memakai alamat dari env', () => {
   assert.match(cfg, /--port \$\{FRONTEND_PORT\}/);
 });
 
+test('scripts/ci-backend.sh memasang dependency sebelum memanggil artisan', () => {
+  const sh = read('scripts/ci-backend.sh');
+  const composerAt = sh.indexOf('composer install');
+  assert.ok(composerAt !== -1, 'composer install harus ada');
+  for (const call of ['php artisan key:generate', 'php artisan migrate', 'php artisan test']) {
+    const at = sh.indexOf(call);
+    assert.ok(at !== -1, `${call} harus ada`);
+    assert.ok(
+      composerAt < at,
+      `composer install harus mendahului "${call}" (vendor/autoload.php belum ada di runner bersih)`
+    );
+  }
+});
+
 test('backend/.env tidak ter-track git', () => {
   const tracked = execFileSync('git', ['ls-files', 'backend/.env'], {
     cwd: fileURLToPath(root),

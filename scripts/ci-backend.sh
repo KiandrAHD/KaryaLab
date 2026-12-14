@@ -28,10 +28,15 @@ export QUEUE_CONNECTION=sync
 
 if [ ! -f .env ]; then
   cp .env.example .env
-  php artisan key:generate --force
 fi
 
+# Composer lebih dulu: runner bersih tidak punya vendor/, sehingga `php artisan`
+# gagal dengan "Failed opening required vendor/autoload.php".
 composer install --no-interaction --prefer-dist --no-progress
+
+if ! grep -q '^APP_KEY=base64:' .env; then
+  php artisan key:generate --force
+fi
 
 # phpunit.xml memakai DB_DATABASE=karyalab_testing; jalankan migration terkini.
 php artisan migrate --force
