@@ -59,6 +59,7 @@ php artisan test
 - Perintah artisan harus dijalankan dari `backend/`; dari root hasilnya `Could not open input file: artisan`.
 - `php artisan serve` wajib `--host=0.0.0.0` bila PHP berjalan di container: alamat `127.0.0.1` di dalam container bukan host.
 - Test memakai `RefreshDatabase`, jadi database `karyalab_testing` harus ada dan boleh dihapus kapan saja.
+- Konfigurasi DB berbeda antar lingkungan dan itu disengaja: CI (`scripts/ci-backend.sh`) memakai variabel environment yang diekspor skrip, sedangkan lokal memakai `backend/.env` + `DB_DATABASE` dari `backend/phpunit.xml`. Jalankan `DB_HOST=127.0.0.1 ./scripts/ci-backend.sh` untuk meniru CI.
 - Seeder demo memakai `DEMO_SEED_PASSWORD` (default `KaryaLab#2026`, hanya untuk lokal).
 
 ## 4. Frontend
@@ -76,14 +77,17 @@ Proxy memakai `changeOrigin: false` agar Host tetap `localhost:5173` dan cocok d
 ## 5. E2E
 
 ```bash
-npx playwright install chromium     # sekali per mesin (--with-deps butuh sudo)
+# Lokal: JANGAN pakai --with-deps (butuh root/sudo).
+npx playwright install chromium
 npx playwright test                 # 4 skenario
 npx playwright test -g "workspace"  # filter
 ```
 
+`npx playwright install --with-deps chromium` hanya dipakai di CI: runner `ubuntu-latest` punya `sudo` sehingga dependensi sistem bisa dipasang otomatis. Di mesin lokal tanpa root, perintah itu gagal — pakai perintah tanpa `--with-deps` di atas.
+
 - Playwright menyalakan `php artisan serve` dan `npm run dev` sendiri melalui `webServer` di `playwright.config.ts`; di lokal server yang sudah berjalan dipakai ulang (`reuseExistingServer: !process.env.CI`).
 - Skenario memakai database aplikasi (`DB_DATABASE`), bukan database test PHPUnit. Data uji menumpuk: email berbentuk `e2e.siswa.<timestamp>@example.sch.id`.
-- Untuk membersihkan, jalankan `scripts/ci-e2e-env.sh` **dengan database disposable** — skrip itu melakukan `migrate:fresh --force --seed` dan menyalin ulang `backend/.env` dari `.env.example`.
+- Untuk membersihkan, jalankan `scripts/ci-e2e-env.sh` dengan database disposable (default `karyalab_e2e`) — skrip itu melakukan `migrate:fresh --force --seed` dan menyalin ulang `backend/.env` dari `.env.example`. Skrip menolak nama database umum (`karyalab`, `karyalab_testing`, `mysql`, dst.) kecuali `CI_E2E_ALLOW_DESTRUCTIVE=1` diberikan.
 - SPA tidak punya URL router: setelah reload halaman kembali ke beranda, jadi skenario harus membuka ulang Ruang Kerja lewat navigasi.
 
 ## 6. CI
@@ -94,7 +98,7 @@ npx playwright test -g "workspace"  # filter
 | --- | --- |
 | `backend` | MySQL 8.4 service, PHP 8.5, cache Composer, `./scripts/ci-backend.sh` (install, migrate, PHPUnit) |
 | `frontend` | Node 22 + cache npm, `npm ci`, `npm run typecheck`, `npm test`, `npm run test:ci`, `npm run build` |
-| `e2e` | MySQL 8.4 service, siapkan `.env` lewat `scripts/ci-e2e-env.sh`, `npx playwright install --with-deps chromium`, `npx playwright test`; laporan diunggah sebagai artefak `playwright-report` saat gagal |
+| `e2e` | MySQL 8.4 service (database `karyalab_e2e`), siapkan `.env` lewat `scripts/ci-e2e-env.sh`, `npx playwright install --with-deps chromium`, `npx playwright test`; laporan diunggah sebagai artefak `playwright-report` saat gagal. Job ini **tidak** menyentuh database pengembangan |
 
 Reproduksi lokal:
 

@@ -14,6 +14,12 @@ test('workflow CI menjalankan backend, frontend, dan e2e', () => {
   }
   assert.match(wf, /image:\s*mysql:8\.4/);
   assert.ok(wf.includes('scripts/ci-backend.sh'));
+  // E2E tidak boleh menyentuh database pengembangan: nama DB disposable wajib.
+  assert.ok(
+    !/DB_DATABASE:\s*karyalab\s*$/m.test(wf),
+    'job e2e tidak boleh memakai DB_DATABASE=karyalab (migrate:fresh akan menghapus data dev)'
+  );
+  assert.ok(wf.includes('DB_DATABASE: karyalab_e2e'));
   assert.ok(wf.includes('npm ci'));
   assert.ok(wf.includes('npm run typecheck'));
   assert.ok(wf.includes('npm test'), 'unit test Vitest harus dijalankan');

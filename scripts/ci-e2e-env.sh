@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Menyiapkan backend/.env dan database disposable untuk Playwright di CI.
-# DESTRUCTIVE: menjalankan migrate:fresh --seed pada DB_DATABASE.
-# Jangan jalankan terhadap database development lokal kecuali DB_DATABASE memang
-# database disposable khusus E2E.
+# Menyiapkan backend/.env dan database disposable untuk Playwright (dipakai job e2e CI).
+#
+# DESTRUCTIVE: skrip ini menyalin ulang backend/.env dari .env.example dan
+# menjalankan `migrate:fresh --force --seed` pada DB_DATABASE. Penjaga di bawah
+# menolak nama database umum (karyalab, karyalab_testing, mysql, information_schema)
+# kecuali CI_E2E_ALLOW_DESTRUCTIVE=1 diberikan secara sadar.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,6 +15,17 @@ cd "$ROOT/backend"
 : "${DB_DATABASE:=karyalab_e2e}"
 : "${DB_USERNAME:=root}"
 : "${DB_PASSWORD:=}"
+
+case "$DB_DATABASE" in
+  karyalab|karyalab_testing|mysql|information_schema|performance_schema|sys)
+    if [ "${CI_E2E_ALLOW_DESTRUCTIVE:-0}" != "1" ]; then
+      echo "ci-e2e-env: menolak menjalankan migrate:fresh pada database '${DB_DATABASE}'." >&2
+      echo "ci-e2e-env: gunakan database disposable (mis. DB_DATABASE=karyalab_e2e)," >&2
+      echo "ci-e2e-env: atau set CI_E2E_ALLOW_DESTRUCTIVE=1 bila benar-benar disengaja." >&2
+      exit 1
+    fi
+    ;;
+esac
 
 cp .env.example .env
 
