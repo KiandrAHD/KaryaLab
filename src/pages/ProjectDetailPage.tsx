@@ -61,9 +61,9 @@ export const ProjectDetailPage: React.FC = () => {
     );
   };
 
-  const handleCollabSubmit = (e: React.FormEvent) => {
+  const handleCollabSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = createCollaborationRequest({
+    const res = await createCollaborationRequest({
       projectId: project.id,
       type: collabType,
       scopeDescription,

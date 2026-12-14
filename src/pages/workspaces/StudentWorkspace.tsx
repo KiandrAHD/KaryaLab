@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useKaryaLab } from '../../store/KaryaLabContext';
+import { useAuth } from '../../auth/AuthContext';
 import { CATEGORIES, getCategoryById, PERMISSION_SCOPE_LABELS, READINESS_LEVELS } from '../../domain/readiness';
 import { canStudentSubmitProject } from '../../domain/guards';
 import type { CategoryId, PermissionScope, ReadinessLevel, TeamType } from '../../domain/types';
@@ -9,8 +10,6 @@ export const StudentWorkspace: React.FC = () => {
   const {
     state,
     activeStudentId,
-    setActiveStudentId,
-    verifyStudentEmail,
     updateStudentPrivacy,
     createTeam,
     respondTeamInvitation,
@@ -22,10 +21,17 @@ export const StudentWorkspace: React.FC = () => {
     markNotificationsRead,
     navigate,
   } = useKaryaLab();
+  const { resendVerification } = useAuth();
 
   const student = state.students.find((s) => s.id === activeStudentId) ?? state.students[0];
   const [tab, setTab] = useState<'projects' | 'teams' | 'collaborations' | 'privacy'>('projects');
   const [banner, setBanner] = useState<{ ok: boolean; message: string } | null>(null);
+
+  /** Tampilkan hasil mutasi async tanpa membuat setiap handler async. */
+  const flash = (operation: Promise<{ ok: boolean; message: string }>) => {
+    void operation.then(setBanner);
+  };
+
 
   // Form Karya Baru
   const [showProjectForm, setShowProjectForm] = useState(false);
@@ -70,8 +76,8 @@ export const StudentWorkspace: React.FC = () => {
   const myCollabs = state.collaborations.filter((c) => c.ownerStudentId === student.id);
   const myNotifs = state.notifications.filter((n) => n.targetRole === 'student');
 
-  const handleCreateProject = (submitForModeration: boolean) => {
-    const res = createProject({
+  const handleCreateProject = async (submitForModeration: boolean) => {
+    const res = await createProject({
       title,
       tagline,
       ownershipType,
@@ -103,9 +109,9 @@ export const StudentWorkspace: React.FC = () => {
     }
   };
 
-  const handleCreateTeam = (e: React.FormEvent) => {
+  const handleCreateTeam = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = createTeam({
+    const res = await createTeam({
       name: teamName,
       teamType,
       description: teamDesc,
@@ -123,10 +129,10 @@ export const StudentWorkspace: React.FC = () => {
     setConsentPerms((prev) => (prev.includes(perm) ? prev.filter((p) => p !== perm) : [...prev, perm]));
   };
 
-  const handleRecordConsent = (e: React.FormEvent) => {
+  const handleRecordConsent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!consentCollabId) return;
-    const res = grantCollaborationConsent({
+    const res = await grantCollaborationConsent({
       collaborationId: consentCollabId,
       grantedPermissions: consentPerms,
       scopeSummary: consentScope,
@@ -140,35 +146,13 @@ export const StudentWorkspace: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-16 pt-6">
-      {/* Header & Pemilih Akun Siswa Demo */}
+      {/* Header Ringkas: identitas datang dari sesi Laravel */}
       <section className="surface-card p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-bold">Dashboard Siswa</h1>
-            <p className="text-sm" style={{ color: 'var(--ink-secondary)' }}>
-              Kelola karya individu atau tim, bukti Readiness Level, tanggapan kolaborasi, dan catatan izin hak pakai.
-            </p>
-          </div>
-          <div className="w-full sm:w-auto min-w-[260px]">
-            <label htmlFor="student-actor-select" className="block text-xs font-semibold mb-1">
-              Akun Siswa Aktif (Simulasi Demo)
-            </label>
-            <select
-              id="student-actor-select"
-              value={student.id}
-              onChange={(e) => {
-                setActiveStudentId(e.target.value);
-                setBanner(null);
-              }}
-              className="field-input text-sm"
-            >
-              {state.students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.displayName} [{s.verificationStatus}]
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-bold">Dashboard Siswa</h1>
+          <p className="text-sm" style={{ color: 'var(--ink-secondary)' }}>
+            Kelola karya individu atau tim, bukti Readiness Level, tanggapan kolaborasi, dan catatan izin hak pakai.
+          </p>
         </div>
 
         {/* Status Terpisah: Email vs Verifikasi Sekolah vs Akun */}
@@ -203,10 +187,16 @@ export const StudentWorkspace: React.FC = () => {
             </p>
             <button
               type="button"
-              onClick={() => setBanner(verifyStudentEmail(student.id))}
+              onClick={() =>
+                void resendVerification()
+                  .then(() => setBanner({ ok: true, message: 'Tautan verifikasi email telah dikirim ulang ke email akun Anda.' }))
+                  .catch((error: unknown) =>
+                    setBanner({ ok: false, message: error instanceof Error ? error.message : 'Gagal mengirim ulang verifikasi.' })
+                  )
+              }
               className="btn-teal text-sm"
             >
-              Verifikasi Email Sekarang
+              Kirim Ulang Verifikasi Email
             </button>
           </div>
         )}
@@ -631,7 +621,7 @@ export const StudentWorkspace: React.FC = () => {
                       <button
                         type="button"
                         onClick={() =>
-                          setBanner(
+                          flash(
                             respondCollaboration(
                               collab.id,
                               'Accepted',
@@ -646,7 +636,7 @@ export const StudentWorkspace: React.FC = () => {
                       <button
                         type="button"
                         onClick={() =>
-                          setBanner(
+                          flash(
                             respondCollaboration(
                               collab.id,
                               'Clarification',
@@ -661,7 +651,7 @@ export const StudentWorkspace: React.FC = () => {
                       <button
                         type="button"
                         onClick={() =>
-                          setBanner(
+                          flash(
                             respondCollaboration(
                               collab.id,
                               'Declined',
@@ -772,7 +762,7 @@ export const StudentWorkspace: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  setBanner(
+                                  flash(
                                     revokeCollaborationConsent(
                                       collab.id,
                                       cn.id,
@@ -801,7 +791,7 @@ export const StudentWorkspace: React.FC = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            setBanner(
+                            flash(
                               updateCollaborationProgress(
                                 collab.id,
                                 'In Progress',
@@ -818,7 +808,7 @@ export const StudentWorkspace: React.FC = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            setBanner(
+                            flash(
                               updateCollaborationProgress(
                                 collab.id,
                                 'Completed',
@@ -858,14 +848,14 @@ export const StudentWorkspace: React.FC = () => {
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() => setBanner(respondTeamInvitation(inv.id, true))}
+                        onClick={() => flash(respondTeamInvitation(inv.id, true))}
                         className="btn-teal text-xs"
                       >
                         Terima Undangan
                       </button>
                       <button
                         type="button"
-                        onClick={() => setBanner(respondTeamInvitation(inv.id, false))}
+                        onClick={() => flash(respondTeamInvitation(inv.id, false))}
                         className="btn-secondary text-xs"
                       >
                         Tolak
@@ -986,7 +976,7 @@ export const StudentWorkspace: React.FC = () => {
                 type="checkbox"
                 checked={student.privacySettings.showMajorPublic}
                 onChange={(e) =>
-                  setBanner(updateStudentPrivacy(student.id, { showMajorPublic: e.target.checked }))
+                  flash(updateStudentPrivacy(student.id, { showMajorPublic: e.target.checked }))
                 }
                 className="mt-1 h-4 w-4"
               />
@@ -997,7 +987,7 @@ export const StudentWorkspace: React.FC = () => {
                 type="checkbox"
                 checked={student.privacySettings.showBioPublic}
                 onChange={(e) =>
-                  setBanner(updateStudentPrivacy(student.id, { showBioPublic: e.target.checked }))
+                  flash(updateStudentPrivacy(student.id, { showBioPublic: e.target.checked }))
                 }
                 className="mt-1 h-4 w-4"
               />
@@ -1008,7 +998,7 @@ export const StudentWorkspace: React.FC = () => {
                 type="checkbox"
                 checked={student.privacySettings.requireGuardianConsentForExternal}
                 onChange={(e) =>
-                  setBanner(
+                  flash(
                     updateStudentPrivacy(student.id, { requireGuardianConsentForExternal: e.target.checked })
                   )
                 }

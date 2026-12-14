@@ -26,8 +26,7 @@ export const SchoolVerifierWorkspace: React.FC = () => {
         : decision === 'Revision Required'
           ? 'Mohon periksa kembali kode pembanding dan kelas yang dimasukkan.'
           : 'Data tidak cocok dengan daftar siswa aktif sekolah.';
-    const res = reviewStudentBySchool(studentId, decision, reasons[studentId] || defaultReason);
-    setBanner(res);
+    void reviewStudentBySchool(studentId, decision, reasons[studentId] || defaultReason).then(setBanner);
   };
 
   return (
@@ -185,8 +184,7 @@ export const CuratorWorkspace: React.FC = () => {
       decision === 'Verified'
         ? `Ditetapkan Verified RL${level} berdasarkan kelengkapan bukti kategori dan uji yang disertakan.`
         : 'Mohon lengkapi bukti uji pengguna atau dokumentasi pemakaian sebelum verifikasi ulang.';
-    const res = reviewProjectReadiness(projectId, decision, level, feedbacks[projectId] || defaultNote);
-    setBanner(res);
+    void reviewProjectReadiness(projectId, decision, level, feedbacks[projectId] || defaultNote).then(setBanner);
   };
 
   return (

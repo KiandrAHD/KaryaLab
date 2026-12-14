@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useKaryaLab } from '../store/KaryaLabContext';
+import { useAuth } from '../auth/AuthContext';
 import { READINESS_DISCLAIMER, READINESS_LEVELS } from '../domain/readiness';
 import { StatusTag } from '../components/ReadinessMeter';
 
@@ -97,66 +98,95 @@ export const AboutPage: React.FC = () => {
       <section className="surface-subtle p-6 space-y-2 text-sm">
         <h2 className="text-lg font-bold">Catatan Prototipe Demo Lokal & Rencana Produksi</h2>
         <p style={{ color: 'var(--ink-secondary)' }}>
-          Dokumen perencanaan KaryaLab (`KL-PD-001`) merancang implementasi produksi dengan Laravel PHP dan MySQL sebagai
-          modular monolith. Untuk keperluan demonstrasi lokal Lomba Vibe Coding tanpa ketergantungan server database eksternal,
-          aplikasi ini menjalankan seluruh aturan domain, guard otorisasi, matchmaker berbobot, dan audit trail langsung di
-          browser dengan penyimpanan lokal (`localStorage`).
+          Aplikasi ini berjalan di atas backend Laravel (PHP) dengan MySQL sebagai modular monolith. Seluruh aturan domain,
+          guard otorisasi, matchmaker berbobot, dan audit trail dieksekusi di server; React hanya menampilkan data dan
+          memanggil API. Sesi pengguna memakai cookie terautentikasi Laravel Sanctum, bukan penyimpanan lokal browser.
         </p>
       </section>
     </div>
   );
 };
-
 export const RegisterPage: React.FC = () => {
-  const { registerStudent, registerPartner, setRole, navigate } = useKaryaLab();
+  const { registerStudent, registerPartner } = useAuth();
+  const { navigate } = useKaryaLab();
   const [tab, setTab] = useState<'student' | 'partner'>('student');
 
   // Form Siswa
   const [sName, setSName] = useState('');
+  const [sDisplayName, setSDisplayName] = useState('');
   const [sMajor, setSMajor] = useState('XI PPLG');
   const [sGrade, setSGrade] = useState('Kelas 11');
   const [sEmail, setSEmail] = useState('');
+  const [sPassword, setSPassword] = useState('');
+  const [sConfirm, setSConfirm] = useState('');
   const [sRefCode, setSRefCode] = useState('');
   const [sBio, setSBio] = useState('');
   const [sFeedback, setSFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [sBusy, setSBusy] = useState(false);
 
   // Form Mitra
   const [pName, setPName] = useState('');
+  const [pOrgName, setPOrgName] = useState('');
   const [pSector, setPSector] = useState('Industri Pangan UMKM');
   const [pLocation, setPLocation] = useState('Purwokerto, Banyumas');
   const [pRepName, setPRepName] = useState('');
   const [pRepRole, setPRepRole] = useState('Pemilik / Pengelola');
   const [pEmail, setPEmail] = useState('');
+  const [pPassword, setPPassword] = useState('');
+  const [pConfirm, setPConfirm] = useState('');
   const [pDesc, setPDesc] = useState('');
   const [pEvidence, setPEvidence] = useState('');
   const [pFeedback, setPFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [pBusy, setPBusy] = useState(false);
 
-  const handleStudentSubmit = (e: React.FormEvent) => {
+  const handleStudentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = registerStudent({
-      displayName: sName,
-      major: sMajor,
-      grade: sGrade,
-      privateEmail: sEmail,
-      schoolReferenceCode: sRefCode,
-      bio: sBio,
-    });
-    setSFeedback(res);
+    setSBusy(true);
+    setSFeedback(null);
+    try {
+      await registerStudent({
+        name: sName,
+        email: sEmail,
+        password: sPassword,
+        passwordConfirmation: sConfirm,
+        displayName: sDisplayName,
+        major: sMajor,
+        grade: sGrade,
+        schoolReferenceCode: sRefCode,
+        bio: sBio || undefined,
+      });
+      navigate('workspace');
+    } catch (error) {
+      setSFeedback({ ok: false, message: error instanceof Error ? error.message : 'Registrasi gagal.' });
+    } finally {
+      setSBusy(false);
+    }
   };
 
-  const handlePartnerSubmit = (e: React.FormEvent) => {
+  const handlePartnerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = registerPartner({
-      name: pName,
-      sector: pSector,
-      location: pLocation,
-      representativeName: pRepName,
-      representativeRole: pRepRole,
-      privateEmail: pEmail,
-      description: pDesc,
-      evidenceSummary: pEvidence,
-    });
-    setPFeedback(res);
+    setPBusy(true);
+    setPFeedback(null);
+    try {
+      await registerPartner({
+        name: pName,
+        email: pEmail,
+        password: pPassword,
+        passwordConfirmation: pConfirm,
+        organizationName: pOrgName,
+        sector: pSector,
+        location: pLocation,
+        representativeName: pRepName,
+        representativeRole: pRepRole,
+        description: pDesc || undefined,
+        evidenceSummary: pEvidence || undefined,
+      });
+      navigate('workspace');
+    } catch (error) {
+      setPFeedback({ ok: false, message: error instanceof Error ? error.message : 'Registrasi gagal.' });
+    } finally {
+      setPBusy(false);
+    }
   };
 
   return (
@@ -164,67 +194,10 @@ export const RegisterPage: React.FC = () => {
       <div className="space-y-2 border-b pb-5" style={{ borderColor: 'var(--border-subtle)' }}>
         <h1 className="font-serif-display text-3xl sm:text-4xl">Bergabung ke KaryaLab</h1>
         <p className="text-sm sm:text-base" style={{ color: 'var(--ink-secondary)' }}>
-          Daftar sebagai siswa SMK Telkom Purwokerto atau organisasi mitra UMKM/industri, atau langsung uji ruang kerja
-          masing-masing peran melalui akun simulasi demo di bawah.
+          Daftar sebagai siswa SMK Telkom Purwokerto atau organisasi mitra UMKM/industri. Akun baru mengikuti alur
+          verifikasi email, validasi sekolah, dan persetujuan Platform Admin sebelum karya atau kebutuhan tampil publik.
         </p>
       </div>
-
-      {/* Akses Cepat Demo Multi-Peran */}
-      <section className="surface-subtle p-5 space-y-3">
-        <h2 className="text-sm font-bold">Masuk Cepat ke Akun Simulasi Demo (Untuk Presentasi & Uji Alur)</h2>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setRole('student');
-              navigate('workspace');
-            }}
-            className="btn-secondary text-sm"
-          >
-            Dashboard Siswa
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRole('partner');
-              navigate('workspace');
-            }}
-            className="btn-secondary text-sm"
-          >
-            Dashboard Mitra
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRole('school_verifier');
-              navigate('workspace');
-            }}
-            className="btn-secondary text-sm"
-          >
-            Antrean School Verifier
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRole('curator');
-              navigate('workspace');
-            }}
-            className="btn-secondary text-sm"
-          >
-            Antrean Readiness Curator
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRole('admin');
-              navigate('workspace');
-            }}
-            className="btn-secondary text-sm"
-          >
-            Panel Platform Admin
-          </button>
-        </div>
-      </section>
 
       {/* Tabs Pendaftaran Mandiri */}
       <div className="flex gap-2" role="tablist" aria-label="Pilih jenis pendaftaran">
@@ -253,12 +226,25 @@ export const RegisterPage: React.FC = () => {
           <div>
             <h2 className="text-xl font-bold">Registrasi Mandiri Siswa</h2>
             <p className="text-xs mt-1" style={{ color: 'var(--ink-secondary)' }}>
-              Alur verifikasi: Verifikasi Email -&gt; Validasi School Verifier -&gt; Persetujuan Akhir Platform Admin. Gunakan data
-              contoh/simulasi untuk demo lokal.
+              Alur verifikasi: Verifikasi Email -&gt; Validasi School Verifier -&gt; Persetujuan Akhir Platform Admin.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="reg-s-fullname" className="block text-sm font-semibold mb-1">
+                Nama Lengkap
+              </label>
+              <input
+                id="reg-s-fullname"
+                type="text"
+                value={sName}
+                onChange={(e) => setSName(e.target.value)}
+                placeholder="Nama Lengkap Anda"
+                className="field-input"
+                required
+              />
+            </div>
             <div>
               <label htmlFor="reg-s-name" className="block text-sm font-semibold mb-1">
                 Nama Tampilan Publik
@@ -266,9 +252,9 @@ export const RegisterPage: React.FC = () => {
               <input
                 id="reg-s-name"
                 type="text"
-                value={sName}
-                onChange={(e) => setSName(e.target.value)}
-                placeholder="Nama Lengkap Anda"
+                value={sDisplayName}
+                onChange={(e) => setSDisplayName(e.target.value)}
+                placeholder="Nama yang tampil di halaman publik"
                 className="field-input"
                 required
               />
@@ -280,6 +266,7 @@ export const RegisterPage: React.FC = () => {
               <input
                 id="reg-s-email"
                 type="email"
+                autoComplete="email"
                 value={sEmail}
                 onChange={(e) => setSEmail(e.target.value)}
                 placeholder="nama@example.sch.id"
@@ -308,6 +295,35 @@ export const RegisterPage: React.FC = () => {
                 <option value="Kelas 11">Kelas 11</option>
                 <option value="Kelas 12">Kelas 12</option>
               </select>
+            </div>
+            <div>
+              <label htmlFor="reg-s-password" className="block text-sm font-semibold mb-1">
+                Password
+              </label>
+              <input
+                id="reg-s-password"
+                type="password"
+                autoComplete="new-password"
+                value={sPassword}
+                onChange={(e) => setSPassword(e.target.value)}
+                placeholder="Min. 8 karakter, huruf besar/kecil dan angka"
+                className="field-input"
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="reg-s-confirm" className="block text-sm font-semibold mb-1">
+                Konfirmasi Password
+              </label>
+              <input
+                id="reg-s-confirm"
+                type="password"
+                autoComplete="new-password"
+                value={sConfirm}
+                onChange={(e) => setSConfirm(e.target.value)}
+                className="field-input"
+                required
+              />
             </div>
           </div>
 
@@ -353,8 +369,8 @@ export const RegisterPage: React.FC = () => {
             </div>
           )}
 
-          <button type="submit" className="btn-primary">
-            Daftarkan Akun Siswa (Masuk Tahap Verifikasi)
+          <button type="submit" className="btn-primary" disabled={sBusy}>
+            {sBusy ? 'Memproses...' : 'Daftarkan Akun Siswa (Masuk Tahap Verifikasi)'}
           </button>
         </form>
       ) : (
@@ -370,13 +386,27 @@ export const RegisterPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="reg-p-name" className="block text-sm font-semibold mb-1">
-                Nama Organisasi / UMKM
+                Nama Lengkap Perwakilan (Akun)
               </label>
               <input
                 id="reg-p-name"
                 type="text"
                 value={pName}
                 onChange={(e) => setPName(e.target.value)}
+                placeholder="Nama lengkap Anda"
+                className="field-input"
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="reg-p-org" className="block text-sm font-semibold mb-1">
+                Nama Organisasi / UMKM
+              </label>
+              <input
+                id="reg-p-org"
+                type="text"
+                value={pOrgName}
+                onChange={(e) => setPOrgName(e.target.value)}
                 placeholder="Nama Usaha atau Instansi"
                 className="field-input"
                 required
@@ -415,6 +445,7 @@ export const RegisterPage: React.FC = () => {
               <input
                 id="reg-p-email"
                 type="email"
+                autoComplete="email"
                 value={pEmail}
                 onChange={(e) => setPEmail(e.target.value)}
                 placeholder="perwakilan@example.org"
@@ -445,6 +476,35 @@ export const RegisterPage: React.FC = () => {
                 type="text"
                 value={pRepRole}
                 onChange={(e) => setPRepRole(e.target.value)}
+                className="field-input"
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="reg-p-password" className="block text-sm font-semibold mb-1">
+                Password
+              </label>
+              <input
+                id="reg-p-password"
+                type="password"
+                autoComplete="new-password"
+                value={pPassword}
+                onChange={(e) => setPPassword(e.target.value)}
+                placeholder="Min. 8 karakter, huruf besar/kecil dan angka"
+                className="field-input"
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="reg-p-confirm" className="block text-sm font-semibold mb-1">
+                Konfirmasi Password
+              </label>
+              <input
+                id="reg-p-confirm"
+                type="password"
+                autoComplete="new-password"
+                value={pConfirm}
+                onChange={(e) => setPConfirm(e.target.value)}
                 className="field-input"
                 required
               />
@@ -493,8 +553,8 @@ export const RegisterPage: React.FC = () => {
             </div>
           )}
 
-          <button type="submit" className="btn-teal">
-            Ajukan Verifikasi Organisasi Mitra
+          <button type="submit" className="btn-teal" disabled={pBusy}>
+            {pBusy ? 'Memproses...' : 'Ajukan Verifikasi Organisasi Mitra'}
           </button>
         </form>
       )}

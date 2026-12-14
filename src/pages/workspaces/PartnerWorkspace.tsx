@@ -9,7 +9,6 @@ export const PartnerWorkspace: React.FC = () => {
   const {
     state,
     activePartnerId,
-    setActivePartnerId,
     createPartnerNeed,
     navigate,
   } = useKaryaLab();
@@ -19,6 +18,7 @@ export const PartnerWorkspace: React.FC = () => {
 
   const [tab, setTab] = useState<'needs' | 'collaborations'>('needs');
   const [banner, setBanner] = useState<{ ok: boolean; message: string } | null>(null);
+
 
   // Form Kebutuhan Mitra (problem-first per Partner-Flow.md)
   const [title, setTitle] = useState('');
@@ -38,9 +38,9 @@ export const PartnerWorkspace: React.FC = () => {
   const myNeeds = state.partnerNeeds.filter((n) => n.partnerId === partner.id);
   const myCollabs = state.collaborations.filter((c) => c.partnerId === partner.id);
 
-  const handleSubmitNeed = (e: React.FormEvent) => {
+  const handleSubmitNeed = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = createPartnerNeed({
+    const res = await createPartnerNeed({
       title,
       problemStatement,
       currentCondition,
@@ -71,33 +71,11 @@ export const PartnerWorkspace: React.FC = () => {
   return (
     <div className="space-y-6 pb-16 pt-6">
       <section className="surface-card p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-bold">Dashboard Mitra UMKM & Industri</h1>
-            <p className="text-sm" style={{ color: 'var(--ink-secondary)' }}>
-              Ajukan kebutuhan bisnis berbasis masalah, temukan karya siswa lewat Matchmaker, dan pantau status kolaborasi.
-            </p>
-          </div>
-          <div className="w-full sm:w-auto min-w-[280px]">
-            <label htmlFor="partner-actor-select" className="block text-xs font-semibold mb-1">
-              Organisasi Mitra Aktif (Simulasi Demo)
-            </label>
-            <select
-              id="partner-actor-select"
-              value={partner.id}
-              onChange={(e) => {
-                setActivePartnerId(e.target.value);
-                setBanner(null);
-              }}
-              className="field-input text-sm"
-            >
-              {state.partners.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} [{p.verificationStatus}]
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-bold">Dashboard Mitra UMKM & Industri</h1>
+          <p className="text-sm" style={{ color: 'var(--ink-secondary)' }}>
+            Ajukan kebutuhan bisnis berbasis masalah, temukan karya siswa lewat Matchmaker, dan pantau status kolaborasi.
+          </p>
         </div>
 
         {/* Status Akun vs Status Organisasi terpisah */}

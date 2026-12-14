@@ -33,9 +33,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
   if (!open) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = submitAbuseReport({
+    const res = await submitAbuseReport({
       targetType,
       targetId,
       targetLabel,

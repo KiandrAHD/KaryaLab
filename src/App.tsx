@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
+import { AuthProvider } from './auth/AuthContext';
 import { KaryaLabProvider, useKaryaLab } from './store/KaryaLabContext';
 import { KaryaLabMark, Navbar } from './components/Navbar';
 import { HomePage } from './pages/HomePage';
@@ -9,13 +10,14 @@ import { ProjectDetailPage } from './pages/ProjectDetailPage';
 import { NeedsPage, PartnersPage } from './pages/NeedsAndPartnersPage';
 import { MatchmakerPage } from './pages/MatchmakerPage';
 import { AboutPage, RegisterPage } from './pages/AboutAndRegisterPage';
+import { LoginPage } from './pages/LoginPage';
 import { StudentWorkspace } from './pages/workspaces/StudentWorkspace';
 import { PartnerWorkspace } from './pages/workspaces/PartnerWorkspace';
 import { CuratorWorkspace, SchoolVerifierWorkspace } from './pages/workspaces/VerifierAndCuratorWorkspace';
 import { AdminWorkspace } from './pages/workspaces/AdminWorkspace';
 
 const AppContent: React.FC = () => {
-  const { route, role, selectedProjectId, setRole, navigate, resetDemoData } = useKaryaLab();
+  const { route, role, selectedProjectId, navigate } = useKaryaLab();
   const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
@@ -61,13 +63,15 @@ const AppContent: React.FC = () => {
         return <AboutPage />;
       case 'register':
         return <RegisterPage />;
+      case 'login':
+        return <LoginPage />;
       case 'workspace':
         if (role === 'student') return <StudentWorkspace />;
         if (role === 'partner') return <PartnerWorkspace />;
         if (role === 'school_verifier') return <SchoolVerifierWorkspace />;
         if (role === 'curator') return <CuratorWorkspace />;
         if (role === 'admin') return <AdminWorkspace />;
-        return <RegisterPage />;
+        return <LoginPage />;
       default:
         return <HomePage />;
     }
@@ -121,11 +125,10 @@ const AppContent: React.FC = () => {
               <div className="pt-1 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={resetDemoData}
+                  onClick={() => navigate('register')}
                   className="btn-secondary !min-h-[36px] !py-1.5 !px-3.5 text-xs"
-                  title="Kembalikan data simulasi ke kondisi awal"
                 >
-                  Reset Data Demo
+                  Daftar Akun
                 </button>
               </div>
             </div>
@@ -163,32 +166,13 @@ const AppContent: React.FC = () => {
 
               <div className="space-y-3">
                 <p className="font-medium text-xs uppercase tracking-[0.08em]" style={{ color: 'var(--ink-primary)' }}>
-                  Ruang Peran
+                  Ruang Kerja
                 </p>
                 <ul className="space-y-2.5" style={{ color: 'var(--ink-secondary)' }}>
                   <li>
-                    <button type="button" onClick={() => setRole('student')} className="hover:underline cursor-pointer">
-                      Ruang Siswa
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => setRole('partner')} className="hover:underline cursor-pointer">
-                      Ruang Mitra UMKM
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => setRole('school_verifier')} className="hover:underline cursor-pointer">
-                      School Verifier
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => setRole('curator')} className="hover:underline cursor-pointer">
-                      Kurator RL1-9
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" onClick={() => setRole('admin')} className="hover:underline cursor-pointer">
-                      Platform Admin
+                    {/* Satu pintu: server menentukan dasbor sesuai peran akun yang masuk. */}
+                    <button type="button" onClick={() => navigate('workspace')} className="hover:underline cursor-pointer">
+                      Ruang Kerja Saya
                     </button>
                   </li>
                 </ul>
@@ -275,9 +259,11 @@ const AppContent: React.FC = () => {
 };
 
 export const App: React.FC = () => (
-  <KaryaLabProvider>
-    <AppContent />
-  </KaryaLabProvider>
+  <AuthProvider>
+    <KaryaLabProvider>
+      <AppContent />
+    </KaryaLabProvider>
+  </AuthProvider>
 );
 
 export default App;

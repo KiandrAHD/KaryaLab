@@ -93,6 +93,8 @@ export interface Category {
 
 export interface StudentAccount {
   id: string;
+  /** ID profil siswa (dipakai school verifier & admin untuk route decision). */
+  profileId?: string;
   displayName: string;
   major: string;
   grade: string;
@@ -349,4 +351,19 @@ export interface AppNotification {
   body: string;
   createdAt: string;
   read: boolean;
+}
+
+/** Read-model gabungan untuk satu sesi (GET /api/workspace). */
+export interface KaryaLabState {
+  students: StudentAccount[];
+  partners: PartnerOrganization[];
+  teams: Team[];
+  teamInvitations: TeamInvitation[];
+  projects: Project[];
+  partnerNeeds: PartnerNeed[];
+  collaborations: CollaborationRequest[];
+  auditLogs: AuditLogEntry[];
+  abuseReports: AbuseReport[];
+  notifications: AppNotification[];
+  matchWeights: MatchWeights;
 }

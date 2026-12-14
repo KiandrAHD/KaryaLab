@@ -1,12 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useKaryaLab } from '../store/KaryaLabContext';
-import { DEFAULT_MATCH_WEIGHTS, MATCHMAKER_DISCLAIMER, rankProjectsForNeed } from '../domain/matchmaker';
+import { api, toUserMessage } from '../lib/api';
+import { adaptMatchResult } from '../lib/contracts';
+import { DEFAULT_MATCH_WEIGHTS, MATCHMAKER_DISCLAIMER } from '../domain/matchmaker';
 import { getCategoryById } from '../domain/readiness';
-import type { MatchWeights } from '../domain/types';
+import type { MatchResult, MatchWeights } from '../domain/types';
 import { StatusTag } from '../components/ReadinessMeter';
 
 export const MatchmakerPage: React.FC = () => {
-  const { state, selectedNeedId, navigate, updateMatchWeights, setRole } = useKaryaLab();
+  const { state, selectedNeedId, navigate } = useKaryaLab();
   const publishedNeeds = useMemo(
     () => state.partnerNeeds.filter((n) => n.status === 'Published'),
     [state.partnerNeeds]
@@ -18,23 +20,58 @@ export const MatchmakerPage: React.FC = () => {
       : publishedNeeds[0]?.id ?? ''
   );
   const [showWeightEditor, setShowWeightEditor] = useState(false);
+  /** Bobot eksperimen lokal; server tetap menghitung skor via /matchmaker/rank. */
+  const [weights, setWeights] = useState<MatchWeights>(state.matchWeights);
+  const [rankedMatches, setRankedMatches] = useState<MatchResult[]>([]);
+  const [rankError, setRankError] = useState<string | null>(null);
+  const [rankLoading, setRankLoading] = useState(false);
+
+  useEffect(() => {
+    setWeights(state.matchWeights);
+  }, [state.matchWeights]);
 
   const activeNeed = publishedNeeds.find((n) => n.id === activeNeedId) ?? publishedNeeds[0];
 
-  const rankedMatches = useMemo(() => {
-    if (!activeNeed) return [];
-    return rankProjectsForNeed(activeNeed, state.projects, state.matchWeights);
-  }, [activeNeed, state.projects, state.matchWeights]);
+  useEffect(() => {
+    if (!activeNeed) {
+      setRankedMatches([]);
+      return;
+    }
+    let alive = true;
+    setRankLoading(true);
+    setRankError(null);
+    const query: Record<string, string | number> = { needId: activeNeed.id, limit: 50 };
+    (Object.keys(weights) as (keyof MatchWeights)[]).forEach((key) => {
+      query[`weights[${key}]`] = weights[key];
+    });
+    void api
+      .get<{ results: unknown[] }>('/matchmaker/rank', { query })
+      .then((payload) => {
+        if (!alive) return;
+        setRankedMatches((payload?.results ?? []).map(adaptMatchResult));
+      })
+      .catch((error: unknown) => {
+        if (!alive) return;
+        setRankedMatches([]);
+        setRankError(toUserMessage(error, 'Gagal memuat peringkat matchmaker dari server.'));
+      })
+      .finally(() => {
+        if (alive) setRankLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [activeNeed, weights]);
 
   const totalWeightSum =
-    state.matchWeights.problemFit +
-    state.matchWeights.featureFit +
-    state.matchWeights.technologyFit +
-    state.matchWeights.readinessFit +
-    state.matchWeights.targetUserFit;
+    weights.problemFit +
+    weights.featureFit +
+    weights.technologyFit +
+    weights.readinessFit +
+    weights.targetUserFit;
 
   const handleWeightChange = (key: keyof MatchWeights, val: number) => {
-    updateMatchWeights({ ...state.matchWeights, [key]: val });
+    setWeights((prev) => ({ ...prev, [key]: val }));
   };
 
   return (
@@ -78,7 +115,7 @@ export const MatchmakerPage: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => updateMatchWeights({ ...DEFAULT_MATCH_WEIGHTS })}
+              onClick={() => setWeights({ ...DEFAULT_MATCH_WEIGHTS })}
               className="btn-secondary text-xs"
             >
               Kembalikan ke Bobot Hipotesis PRD
@@ -97,7 +134,7 @@ export const MatchmakerPage: React.FC = () => {
               <div key={key} className="space-y-1">
                 <label htmlFor={`weight-${key}`} className="flex justify-between text-xs font-semibold">
                   <span>{label}</span>
-                  <span className="font-mono-code">{state.matchWeights[key]}%</span>
+                  <span className="font-mono-code">{weights[key]}%</span>
                 </label>
                 <input
                   id={`weight-${key}`}
@@ -105,7 +142,7 @@ export const MatchmakerPage: React.FC = () => {
                   min={0}
                   max={60}
                   step={5}
-                  value={state.matchWeights[key]}
+                  value={weights[key]}
                   onChange={(e) => handleWeightChange(key, Number(e.target.value))}
                   className="w-full"
                 />
@@ -174,6 +211,17 @@ export const MatchmakerPage: React.FC = () => {
                   <strong style={{ color: 'var(--ink-primary)' }}>Kemampuan diminta:</strong>{' '}
                   {activeNeed.requiredCapabilities.join(', ')}
                 </p>
+              </div>
+            )}
+
+            {rankError && (
+              <div role="status" className="rounded border p-3 text-sm" style={{ backgroundColor: 'var(--brand-crimson-soft)', borderColor: 'var(--brand-crimson)' }}>
+                {rankError}
+              </div>
+            )}
+            {rankLoading && !rankError && (
+              <div className="surface-subtle p-4 text-sm" style={{ color: 'var(--ink-secondary)' }}>
+                Memuat peringkat dari server...
               </div>
             )}
 
@@ -291,10 +339,7 @@ export const MatchmakerPage: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          setRole('partner');
-                          navigate('project_detail', { projectId: project.id });
-                        }}
+                        onClick={() => navigate('project_detail', { projectId: project.id })}
                         className="btn-primary text-sm"
                       >
                         Ajukan Kolaborasi sebagai Mitra

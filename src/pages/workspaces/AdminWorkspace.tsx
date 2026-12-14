@@ -20,6 +20,11 @@ export const AdminWorkspace: React.FC = () => {
   const [auditFilter, setAuditFilter] = useState<string>('all');
   const [banner, setBanner] = useState<{ ok: boolean; message: string } | null>(null);
 
+  /** Tampilkan hasil mutasi async tanpa membuat setiap handler async. */
+  const flash = (operation: Promise<{ ok: boolean; message: string }>) => {
+    void operation.then(setBanner);
+  };
+
   const pendingStudents = state.students.filter((s) => s.verificationStatus !== 'Approved');
   const pendingPartners = state.partners.filter((p) => p.verificationStatus !== 'Verified');
   const pendingProjects = state.projects.filter((p) => p.status !== 'Published');
@@ -163,7 +168,7 @@ export const AdminWorkspace: React.FC = () => {
                     <button
                       type="button"
                       onClick={() =>
-                        setBanner(
+                        flash(
                           adminFinalReviewStudent(
                             stu.id,
                             'Approved',
@@ -178,7 +183,7 @@ export const AdminWorkspace: React.FC = () => {
                     <button
                       type="button"
                       onClick={() =>
-                        setBanner(
+                        flash(
                           adminFinalReviewStudent(
                             stu.id,
                             'Revision Required',
@@ -193,7 +198,7 @@ export const AdminWorkspace: React.FC = () => {
                     <button
                       type="button"
                       onClick={() =>
-                        setBanner(
+                        flash(
                           adminFinalReviewStudent(
                             stu.id,
                             'Rejected',
@@ -250,7 +255,7 @@ export const AdminWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      setBanner(
+                      flash(
                         adminReviewPartner(
                           partner.id,
                           'Verified',
@@ -265,7 +270,7 @@ export const AdminWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      setBanner(
+                      flash(
                         adminReviewPartner(
                           partner.id,
                           'Revision Required',
@@ -280,7 +285,7 @@ export const AdminWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      setBanner(
+                      flash(
                         adminReviewPartner(
                           partner.id,
                           'Rejected',
@@ -345,7 +350,7 @@ export const AdminWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      setBanner(
+                      flash(
                         adminModerateProject(
                           project.id,
                           'Published',
@@ -360,7 +365,7 @@ export const AdminWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      setBanner(
+                      flash(
                         adminModerateProject(
                           project.id,
                           'Revision Required',
@@ -375,7 +380,7 @@ export const AdminWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      setBanner(
+                      flash(
                         adminModerateProject(
                           project.id,
                           'Rejected',
@@ -429,7 +434,7 @@ export const AdminWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      setBanner(
+                      flash(
                         adminModerateNeed(
                           need.id,
                           'Published',
@@ -444,7 +449,7 @@ export const AdminWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      setBanner(
+                      flash(
                         adminModerateNeed(
                           need.id,
                           'Revision Required',
@@ -459,7 +464,7 @@ export const AdminWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      setBanner(
+                      flash(
                         adminModerateNeed(
                           need.id,
                           'Rejected',
@@ -511,7 +516,7 @@ export const AdminWorkspace: React.FC = () => {
                     <button
                       type="button"
                       onClick={() =>
-                        setBanner(
+                        flash(
                           resolveAbuseReport(
                             rep.id,
                             notes[rep.id] || 'Laporan ditinjau, pihak terkait diklarifikasi, dan bukti tetap diarsipkan.'

@@ -16,6 +16,8 @@ class StudentResource extends BaseResource
 
         return [
             'id' => $this->user_id,
+            // Verifier & admin memakai id profil (bukan user) untuk route decision.
+            'profileId' => $this->id,
             'displayName' => $this->display_name,
             'major' => $this->show_major_public || $canSeePrivate ? $this->major : '',
             'grade' => $this->grade,

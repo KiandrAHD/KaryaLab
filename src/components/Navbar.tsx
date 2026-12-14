@@ -1,16 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useKaryaLab, type PageRoute } from '../store/KaryaLabContext';
-import type { RoleKey } from '../domain/types';
+import { useAuth } from '../auth/AuthContext';
 import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from './Icons';
-
-const ROLE_OPTIONS: { key: RoleKey; label: string; workspaceLabel: string }[] = [
-  { key: 'visitor', label: 'Pengunjung', workspaceLabel: 'Publik' },
-  { key: 'student', label: 'Siswa', workspaceLabel: 'Ruang Siswa' },
-  { key: 'partner', label: 'Mitra UMKM', workspaceLabel: 'Ruang Mitra' },
-  { key: 'school_verifier', label: 'School Verifier', workspaceLabel: 'Antrean Verifier' },
-  { key: 'curator', label: 'Kurator RL', workspaceLabel: 'Antrean Kurator' },
-  { key: 'admin', label: 'Platform Admin', workspaceLabel: 'Panel Admin' },
-];
 
 export const KaryaLabMark: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
   <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
@@ -57,12 +48,12 @@ export const KaryaLabMark: React.FC<{ className?: string }> = ({ className = 'w-
 );
 
 export const Navbar: React.FC = () => {
-  const { role, setRole, theme, toggleTheme, route, navigate, state } = useKaryaLab();
+  const { theme, toggleTheme, route, navigate, state } = useKaryaLab();
+  const { isAuthenticated, user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
-  const unreadCount = state.notifications.filter((n) => n.targetRole === role && !n.read).length;
-  const activeRoleMeta = ROLE_OPTIONS.find((r) => r.key === role) ?? ROLE_OPTIONS[0];
+  const unreadCount = state.notifications.filter((n) => !n.read).length;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -142,34 +133,8 @@ export const Navbar: React.FC = () => {
             })}
           </nav>
 
-          {/* Kanan: Role Switcher, Segmented Theme Pill, & Tombol Aksi Folio */}
+          {/* Kanan: Pil Tema & Tombol Aksi Sesi */}
           <div className="hidden lg:flex items-center gap-2 shrink-0">
-            <label htmlFor="role-switcher-desktop" className="sr-only">
-              Pilih Peran Simulasi Demo
-            </label>
-            <select
-              id="role-switcher-desktop"
-              value={role}
-              onChange={(e) => setRole(e.target.value as RoleKey)}
-              aria-label="Pilih Peran Simulasi Demo"
-              className="h-9 px-2.5 text-xs font-medium cursor-pointer rounded-lg border"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--ink-primary)',
-                borderColor: 'var(--border-subtle)',
-              }}
-            >
-              {ROLE_OPTIONS.map((opt) => (
-                <option
-                  key={opt.key}
-                  value={opt.key}
-                  style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--ink-primary)' }}
-                >
-                  Peran: {opt.label}
-                </option>
-              ))}
-            </select>
-
             {/* Segmented Sun/Moon Pill persis gaya Folio */}
             <div
               className="inline-flex items-center p-0.5 rounded-full border"
@@ -208,42 +173,52 @@ export const Navbar: React.FC = () => {
               </button>
             </div>
 
-            {role === 'visitor' ? (
+            {isAuthenticated ? (
               <>
-                {!scrolled && (
-                  <button
-                    type="button"
-                    onClick={() => handleNav('register')}
-                    className="btn-secondary !min-h-[36px] !py-1.5 !px-3.5 text-[13px]"
-                  >
-                    Masuk
-                  </button>
-                )}
+                <span className="hidden xl:inline text-xs max-w-[160px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                  {user?.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleNav('workspace')}
+                  className="btn-primary !min-h-[36px] !py-1.5 !px-4 text-[13px] whitespace-nowrap"
+                >
+                  <span>Ruang Kerja</span>
+                  {unreadCount > 0 && (
+                    <span
+                      className="font-mono-code inline-flex h-5 min-w-5 items-center justify-center px-1 text-[11px] rounded-md"
+                      style={{ backgroundColor: 'rgba(128,128,128,0.25)' }}
+                      aria-label={`${unreadCount} notifikasi belum dibaca`}
+                    >
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="btn-secondary !min-h-[36px] !py-1.5 !px-3.5 text-[13px]"
+                >
+                  Keluar
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleNav('login')}
+                  className="btn-secondary !min-h-[36px] !py-1.5 !px-3.5 text-[13px]"
+                >
+                  Masuk
+                </button>
                 <button
                   type="button"
                   onClick={() => handleNav('register')}
                   className="btn-primary !min-h-[36px] !py-1.5 !px-4 text-[13px] whitespace-nowrap"
                 >
-                  {scrolled ? 'Mulai Sekarang' : 'Daftar'}
+                  Daftar
                 </button>
               </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handleNav('workspace')}
-                className="btn-primary !min-h-[36px] !py-1.5 !px-4 text-[13px] whitespace-nowrap"
-              >
-                <span>{activeRoleMeta.workspaceLabel}</span>
-                {unreadCount > 0 && (
-                  <span
-                    className="font-mono-code inline-flex h-5 min-w-5 items-center justify-center px-1 text-[11px] rounded-md"
-                    style={{ backgroundColor: 'rgba(128,128,128,0.25)' }}
-                    aria-label={`${unreadCount} notifikasi belum dibaca`}
-                  >
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
             )}
           </div>
 
@@ -286,31 +261,6 @@ export const Navbar: React.FC = () => {
             className="lg:hidden border-t py-4 space-y-4"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
-            <div className="space-y-1.5">
-              <label
-                htmlFor="role-switcher-mobile"
-                className="block text-xs font-medium"
-                style={{ color: 'var(--ink-secondary)' }}
-              >
-                Peran simulasi demo
-              </label>
-              <select
-                id="role-switcher-mobile"
-                value={role}
-                onChange={(e) => {
-                  setRole(e.target.value as RoleKey);
-                  setMobileOpen(false);
-                }}
-                className="field-input text-sm"
-              >
-                {ROLE_OPTIONS.map((opt) => (
-                  <option key={opt.key} value={opt.key}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
             <nav aria-label="Navigasi seluler" className="grid grid-cols-1 gap-1">
               {[{ key: 'home' as PageRoute, label: 'Beranda' }, ...navItems].map((item) => {
                 const isActive = route === item.key;
@@ -330,23 +280,32 @@ export const Navbar: React.FC = () => {
                   </button>
                 );
               })}
-              {role === 'visitor' ? (
-                <button
-                  type="button"
-                  onClick={() => handleNav('register')}
-                  className="btn-primary w-full mt-2"
-                >
-                  Masuk / Daftar
-                </button>
+              {isAuthenticated ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleNav('workspace')}
+                    className="btn-primary w-full mt-2"
+                  >
+                    Buka Ruang Kerja{unreadCount > 0 ? ` (${unreadCount})` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void logout()}
+                    className="btn-secondary w-full"
+                  >
+                    Keluar
+                  </button>
+                </>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => handleNav('workspace')}
-                  className="btn-primary w-full mt-2"
-                >
-                  Buka {activeRoleMeta.workspaceLabel}
-                  {unreadCount > 0 ? ` (${unreadCount})` : ''}
-                </button>
+                <>
+                  <button type="button" onClick={() => handleNav('login')} className="btn-secondary w-full mt-2">
+                    Masuk
+                  </button>
+                  <button type="button" onClick={() => handleNav('register')} className="btn-primary w-full">
+                    Daftar
+                  </button>
+                </>
               )}
             </nav>
           </div>
