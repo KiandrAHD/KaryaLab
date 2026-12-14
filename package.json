@@ -12,7 +12,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:security": "node --test tests/security.test.mjs"
+    "test:security": "node --test tests/security.test.mjs",
+    "test:ci": "node --test tests/ci-workflow.test.mjs tests/security.test.mjs",
+    "test:all": "npm run typecheck && npm test && npm run test:ci"
   },
   "engines": {
     "node": ">=20"

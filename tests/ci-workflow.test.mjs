@@ -15,8 +15,8 @@ test('workflow CI menjalankan backend, frontend, dan e2e', () => {
   assert.match(wf, /image:\s*mysql:8\.4/);
   assert.ok(wf.includes('scripts/ci-backend.sh'));
   assert.ok(wf.includes('npm ci'));
-  assert.ok(wf.includes('tsc -b'));
-  assert.ok(wf.includes('vitest run'));
+  assert.ok(wf.includes('npm run typecheck'));
+  assert.ok(wf.includes('npm test'), 'unit test Vitest harus dijalankan');
   assert.ok(wf.includes('playwright test'));
   assert.ok(!wf.includes('server.mjs'), 'jalur legacy server.mjs tidak boleh ikut CI');
 });
