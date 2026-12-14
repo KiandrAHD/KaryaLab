@@ -60,6 +60,16 @@ test('scripts/ci-backend.sh memasang dependency sebelum memanggil artisan', () =
   }
 });
 
+test('scripts/ci-backend.sh tidak menimpa APP_ENV untuk test', () => {
+  const sh = read('scripts/ci-backend.sh');
+  // APP_ENV=local membuat PHPUnit memakai konfigurasi non-testing: login jadi 419
+  // karena middleware CSRF aktif. phpunit.xml yang menentukan APP_ENV=testing.
+  assert.ok(
+    !/^\s*export\s+APP_ENV=/m.test(sh),
+    'skrip tidak boleh mengekspor APP_ENV (mengalahkan phpunit.xml karena PHPUnit tidak memaksa env)'
+  );
+});
+
 test('backend/.env tidak ter-track git', () => {
   const tracked = execFileSync('git', ['ls-files', 'backend/.env'], {
     cwd: fileURLToPath(root),

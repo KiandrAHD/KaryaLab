@@ -22,9 +22,9 @@ export DB_PORT="${DB_PORT:-3306}"
 export DB_DATABASE="${DB_DATABASE:-karyalab_testing}"
 export DB_USERNAME="${DB_USERNAME:-root}"
 export DB_PASSWORD="${DB_PASSWORD:-}"
-export APP_ENV="${APP_ENV:-local}"
-export MAIL_MAILER=array
-export QUEUE_CONNECTION=sync
+# APP_ENV/MAIL_MAILER/QUEUE_CONNECTION sengaja TIDAK diekspor: phpunit.xml sudah
+# menetapkan nilai testing, dan mengekspor APP_ENV=local di sini membuat login
+# diuji dengan konfigurasi non-testing (419 CSRF).
 
 if [ ! -f .env ]; then
   cp .env.example .env
