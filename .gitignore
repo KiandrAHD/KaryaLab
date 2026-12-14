@@ -2,3 +2,12 @@ node_modules/
 dist/
 *.tsbuildinfo
 .DS_Store
+
+# Laravel backend runtime
+backend/.env
+backend/.env.backup
+backend/storage/*.key
+backend/vendor
+backend/node_modules
+backend/public/build
+backend/public/hot
