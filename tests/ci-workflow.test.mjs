@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = new URL('../', import.meta.url);
+const read = (p) => readFileSync(new URL(p, root), 'utf8');
+
+test('workflow CI menjalankan backend, frontend, dan e2e', () => {
+  const wf = read('.github/workflows/ci.yml');
+  for (const job of ['backend:', 'frontend:', 'e2e:']) {
+    assert.ok(wf.includes(job), `job ${job} hilang dari ci.yml`);
+  }
+  assert.match(wf, /image:\s*mysql:8\.4/);
+  assert.ok(wf.includes('scripts/ci-backend.sh'));
+  assert.ok(wf.includes('npm ci'));
+  assert.ok(wf.includes('tsc -b'));
+  assert.ok(wf.includes('vitest run'));
+  assert.ok(wf.includes('playwright test'));
+  assert.ok(!wf.includes('server.mjs'), 'jalur legacy server.mjs tidak boleh ikut CI');
+});
+
+test('workflow CI tidak pernah mencetak rahasia', () => {
+  const wf = read('.github/workflows/ci.yml');
+  assert.ok(!/echo\s+.*\$\{\{\s*secrets\./i.test(wf));
+  assert.ok(!wf.includes('cat backend/.env'));
+});
+
+test('playwright memakai alamat dari env', () => {
+  const cfg = read('playwright.config.ts');
+  assert.ok(cfg.includes('E2E_BACKEND_URL'));
+  assert.ok(cfg.includes('E2E_FRONTEND_URL'));
+  assert.ok(cfg.includes('VITE_BACKEND_URL'));
+  assert.ok(cfg.includes('reuseExistingServer: !process.env.CI'));
+  // Port webServer harus diturunkan dari env, bukan hardcode 8000/5173.
+  assert.ok(cfg.includes('BACKEND_PORT'), 'port backend harus berasal dari env');
+  assert.ok(cfg.includes('FRONTEND_PORT'), 'port frontend harus berasal dari env');
+  assert.match(cfg, /--port=\$\{BACKEND_PORT\}/);
+  assert.match(cfg, /--port \$\{FRONTEND_PORT\}/);
+});
+
+test('backend/.env tidak ter-track git', () => {
+  const tracked = execFileSync('git', ['ls-files', 'backend/.env'], {
+    cwd: fileURLToPath(root),
+    encoding: 'utf8',
+  }).trim();
+  assert.equal(tracked, '');
+  assert.ok(existsSync(new URL('backend/.env.example', root)));
+});
