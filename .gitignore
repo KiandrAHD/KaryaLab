@@ -3,6 +3,10 @@ dist/
 *.tsbuildinfo
 .DS_Store
 
+# Playwright
+test-results/
+playwright-report/
+
 # Laravel backend runtime
 backend/.env
 backend/.env.backup

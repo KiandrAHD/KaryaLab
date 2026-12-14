@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useKaryaLab } from '../store/KaryaLabContext';
-import { api, toUserMessage } from '../lib/api';
-import { adaptMatchResult } from '../lib/contracts';
+import { useMatchmakerRanks } from '../hooks/useMatchmakerRanks';
 import { DEFAULT_MATCH_WEIGHTS, MATCHMAKER_DISCLAIMER } from '../domain/matchmaker';
 import { getCategoryById } from '../domain/readiness';
-import type { MatchResult, MatchWeights } from '../domain/types';
+import type { MatchWeights } from '../domain/types';
 import { StatusTag } from '../components/ReadinessMeter';
 
 export const MatchmakerPage: React.FC = () => {
@@ -22,9 +21,6 @@ export const MatchmakerPage: React.FC = () => {
   const [showWeightEditor, setShowWeightEditor] = useState(false);
   /** Bobot eksperimen lokal; server tetap menghitung skor via /matchmaker/rank. */
   const [weights, setWeights] = useState<MatchWeights>(state.matchWeights);
-  const [rankedMatches, setRankedMatches] = useState<MatchResult[]>([]);
-  const [rankError, setRankError] = useState<string | null>(null);
-  const [rankLoading, setRankLoading] = useState(false);
 
   useEffect(() => {
     setWeights(state.matchWeights);
@@ -32,36 +28,13 @@ export const MatchmakerPage: React.FC = () => {
 
   const activeNeed = publishedNeeds.find((n) => n.id === activeNeedId) ?? publishedNeeds[0];
 
-  useEffect(() => {
-    if (!activeNeed) {
-      setRankedMatches([]);
-      return;
-    }
-    let alive = true;
-    setRankLoading(true);
-    setRankError(null);
-    const query: Record<string, string | number> = { needId: activeNeed.id, limit: 50 };
-    (Object.keys(weights) as (keyof MatchWeights)[]).forEach((key) => {
-      query[`weights[${key}]`] = weights[key];
-    });
-    void api
-      .get<{ results: unknown[] }>('/matchmaker/rank', { query })
-      .then((payload) => {
-        if (!alive) return;
-        setRankedMatches((payload?.results ?? []).map(adaptMatchResult));
-      })
-      .catch((error: unknown) => {
-        if (!alive) return;
-        setRankedMatches([]);
-        setRankError(toUserMessage(error, 'Gagal memuat peringkat matchmaker dari server.'));
-      })
-      .finally(() => {
-        if (alive) setRankLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [activeNeed, weights]);
+  // Peringkat dihitung server; hook yang sama dipakai halaman lain.
+  const {
+    ranks,
+    loading: rankLoading,
+    error: rankError,
+  } = useMatchmakerRanks(useMemo(() => (activeNeed ? [activeNeed.id] : []), [activeNeed]), weights);
+  const rankedMatches = (activeNeed ? ranks[activeNeed.id] : undefined) ?? [];
 
   const totalWeightSum =
     weights.problemFit +

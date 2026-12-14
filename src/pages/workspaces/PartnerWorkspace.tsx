@@ -14,6 +14,7 @@ export const PartnerWorkspace: React.FC = () => {
   } = useKaryaLab();
 
   const partner = state.partners.find((p) => p.id === activePartnerId) ?? state.partners[0];
+
   const partnerGuard = canPartnerSubmitNeedOrCollaboration(partner);
 
   const [tab, setTab] = useState<'needs' | 'collaborations'>('needs');
@@ -67,6 +68,21 @@ export const PartnerWorkspace: React.FC = () => {
       setTechPrefText('');
     }
   };
+
+  // Organisasi mitra sesi ini belum termuat di workspace: tampilkan status muat
+  // (setelah seluruh hook, agar urutan hook tidak berubah).
+  if (!partner) {
+    return (
+      <div className="space-y-6 pb-16 pt-6">
+        <section className="surface-card p-5 sm:p-6 space-y-3">
+          <h1 className="text-2xl sm:text-3xl font-bold">Dashboard Mitra UMKM &amp; Industri</h1>
+          <p className="text-sm" role="status" style={{ color: 'var(--ink-secondary)' }}>
+            Memuat profil organisasi mitra dari server...
+          </p>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-16 pt-6">

@@ -1,11 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useKaryaLab } from '../store/KaryaLabContext';
 import { CATEGORIES, getCategoryById } from '../domain/readiness';
-import { evaluateMatch } from '../domain/matchmaker';
+import { useMatchmakerRanks } from '../hooks/useMatchmakerRanks';
 import { KaryaLabMark } from '../components/Navbar';
 import { FolioShowcaseTabs } from '../components/FolioShowcaseTabs';
 import { CheckIcon, SearchIcon, ShieldCheckIcon } from '../components/Icons';
-import type { CategoryId } from '../domain/types';
+import type { CategoryId, MatchResult } from '../domain/types';
 
 type FaqCategoryId = 'umum' | 'readiness' | 'privasi';
 
@@ -192,21 +192,28 @@ export const HomePage: React.FC = () => {
   const [heroCategory, setHeroCategory] = useState<CategoryId | 'all'>('all');
   const [heroQuery, setHeroQuery] = useState('');
 
-  // Hitung skor Matchmaker terbaik per karya secara live
+  // Skor Matchmaker berasal dari server (satu permintaan per kebutuhan terbit).
+  const { ranks: matchRanks } = useMatchmakerRanks(
+    useMemo(() => publishedNeeds.map((n) => n.id), [publishedNeeds]),
+    state.matchWeights
+  );
+
+  // Pasangan karya-terbaik: skor tertinggi lintas kebutuhan yang sudah diperingkat server.
   const enrichedProjects = useMemo(() => {
     return publishedProjects.map((project) => {
       const matches = publishedNeeds
-        .map((need) => ({
-          need,
-          result: evaluateMatch(need, project, state.matchWeights),
-        }))
+        .map((need) => {
+          const result = (matchRanks[need.id] ?? []).find((r) => r.projectId === project.id);
+          return result ? { need, result } : null;
+        })
+        .filter((entry): entry is { need: typeof publishedNeeds[number]; result: MatchResult } => entry !== null)
         .sort((a, b) => b.result.totalScore - a.result.totalScore);
       return {
         project,
         bestMatch: matches[0] ?? null,
       };
     });
-  }, [publishedProjects, publishedNeeds, state.matchWeights]);
+  }, [publishedProjects, publishedNeeds, matchRanks]);
 
   const filteredHeroRows = useMemo(() => {
     const q = heroQuery.trim().toLowerCase();

@@ -31,6 +31,19 @@ class AuthController extends Controller
         private readonly NotificationService $notifications,
     ) {}
 
+    /**
+     * Registrasi SPA langsung membuka sesi web, sehingga klien dapat masuk ke
+     * workspace tanpa langkah login tambahan.
+     */
+    private function loginAfterRegistration(User $user): void
+    {
+        if (request()->hasSession()) {
+            request()->session()->regenerate();
+        }
+
+        auth()->guard('web')->login($user);
+    }
+
     public function registerStudent(RegisterStudentRequest $request): JsonResponse
     {
         $data = $request->validated();
@@ -73,6 +86,7 @@ class AuthController extends Controller
         );
 
         $user->sendEmailVerificationNotification();
+        $this->loginAfterRegistration($user);
 
         return response()->json([
             'user' => new UserResource($user->load('studentProfile.latestVerification', 'roles.permissions')),
@@ -129,6 +143,7 @@ class AuthController extends Controller
         );
 
         $user->sendEmailVerificationNotification();
+        $this->loginAfterRegistration($user);
 
         return response()->json([
             'user' => new UserResource($user->load('partnerRepresentative.organization', 'roles.permissions')),

@@ -76,6 +76,10 @@ class AuthTest extends TestCase
         $this->assertFalse($user->hasRole('admin'));
         $this->assertTrue($user->hasRole('student'));
         Notification::assertSentTo($user, VerifyEmail::class);
+
+        // Registrasi SPA membuka sesi web langsung.
+        $this->assertAuthenticatedAs($user);
+        $this->getJson('/api/auth/user')->assertOk()->assertJsonPath('user.email', 'ayu@karyalab.test');
     }
 
     public function test_registration_rejects_duplicate_email_and_weak_password(): void

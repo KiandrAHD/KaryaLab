@@ -24,6 +24,7 @@ export const StudentWorkspace: React.FC = () => {
   const { resendVerification } = useAuth();
 
   const student = state.students.find((s) => s.id === activeStudentId) ?? state.students[0];
+
   const [tab, setTab] = useState<'projects' | 'teams' | 'collaborations' | 'privacy'>('projects');
   const [banner, setBanner] = useState<{ ok: boolean; message: string } | null>(null);
 
@@ -64,6 +65,19 @@ export const StudentWorkspace: React.FC = () => {
     'Izin pengujian terbatas selama masa evaluasi tanpa akses source code dan tanpa hak komersial.'
   );
   const [consentExpiry, setConsentExpiry] = useState('2027-03-31');
+
+  // Workspace belum memuat profil siswa sesi ini (mis. tepat setelah registrasi):
+  // tampilkan status muat, bukan merender dashboard dengan data kosong.
+  if (!student) {
+    return (
+      <section className="surface-card p-5 sm:p-6 space-y-3">
+        <h1 className="text-2xl sm:text-3xl font-bold">Dashboard Siswa</h1>
+        <p className="text-sm" role="status" style={{ color: 'var(--ink-secondary)' }}>
+          Memuat profil siswa dari server...
+        </p>
+      </section>
+    );
+  }
 
   const submitGuard = canStudentSubmitProject(student);
   const myProjects = state.projects.filter(
@@ -438,6 +452,34 @@ export const StudentWorkspace: React.FC = () => {
                     className="field-input text-sm"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="prj-uniq" className="block text-xs font-semibold mb-1">
+                  Nilai Unik / Pembeda
+                </label>
+                <textarea
+                  id="prj-uniq"
+                  rows={2}
+                  value={uniqueValue}
+                  onChange={(e) => setUniqueValue(e.target.value)}
+                  placeholder="Apa yang membedakan karya ini dari solusi sejenis?"
+                  className="field-input text-sm"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="prj-doc" className="block text-xs font-semibold mb-1">
+                  Ringkasan Dokumentasi Karya
+                </label>
+                <textarea
+                  id="prj-doc"
+                  rows={2}
+                  value={docSummary}
+                  onChange={(e) => setDocSummary(e.target.value)}
+                  placeholder="Dokumentasi teknis, panduan penggunaan, dan catatan pengujian."
+                  className="field-input text-sm"
+                />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>

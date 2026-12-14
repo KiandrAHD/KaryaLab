@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useKaryaLab } from '../store/KaryaLabContext';
 import { CATEGORIES, getCategoryById } from '../domain/readiness';
-import { evaluateMatch } from '../domain/matchmaker';
+import { useMatchmakerRanks } from '../hooks/useMatchmakerRanks';
 import { ProjectVisualPreview } from './ProjectVisualPreview';
 import { ReadinessMeter } from './ReadinessMeter';
 import { CheckIcon } from './Icons';
@@ -32,16 +32,22 @@ export const FolioShowcaseTabs: React.FC = () => {
   const activeNeed =
     publishedNeeds.find((n) => n.id === selectedNeedId) ?? publishedNeeds[0] ?? null;
 
+  // Peringkat dihitung server; klien hanya memetakan hasil ke karya yang dimuat.
+  const { ranks: matchRanks } = useMatchmakerRanks(
+    useMemo(() => (activeNeed ? [activeNeed.id] : []), [activeNeed]),
+    state.matchWeights
+  );
+
   const rankedForNeed = useMemo(() => {
     if (!activeNeed) return [];
-    return publishedProjects
-      .map((project) => ({
-        project,
-        result: evaluateMatch(activeNeed, project, state.matchWeights),
+    return (matchRanks[activeNeed.id] ?? [])
+      .map((result) => ({
+        project: publishedProjects.find((p) => p.id === result.projectId),
+        result,
       }))
-      .sort((a, b) => b.result.totalScore - a.result.totalScore)
+      .filter((entry): entry is { project: (typeof publishedProjects)[number]; result: typeof entry.result } => Boolean(entry.project))
       .slice(0, 3);
-  }, [activeNeed, publishedProjects, state.matchWeights]);
+  }, [activeNeed, publishedProjects, matchRanks]);
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>(publishedProjects[0]?.id ?? '');
   const activeProject =
