@@ -81,3 +81,34 @@ Semua migration `0001_01_01_*` s.d. `2026_12_14_100900_*` berjalan bersih (`php 
 - Milestone 5: integrasi frontend React 19 + Vite ke API Laravel (hapus ketergantungan endpoint state monolitik & localStorage bisnis).
 - Milestone 6: unit/komponen/E2E Playwright.
 - Milestone 7: GitHub Actions, dokumentasi, kesiapan produksi.
+
+---
+
+## Milestone 5 — Integrasi Frontend React ke API Laravel (Sanctum)
+
+**Tanggal:** 2026-12-15
+**Commit:** 3862bf7 (`feat(web): replace localStorage state with Laravel API + Sanctum session (M5)`)
+**Status:** selesai & terverifikasi (backend 45 test hijau, `tsc -b` + `vite build` bersih)
+
+### Implementasi
+- `src/lib/api.ts` — satu-satunya jalur React → Laravel: `credentials: 'include'`, bootstrap `GET /sanctum/csrf-cookie` + header `X-XSRF-TOKEN`, retry sekali pada 419, timeout/abort, `ApiError` terstandar (401/403/404/419/422/5xx, `errors` validasi 422), pembungkus envelope `{data}`.
+- `src/lib/contracts.ts` — adapter eksplisit resource Laravel → tipe domain (`adaptWorkspace`, `adaptStudent`, `adaptProject`, `adaptNeed`, `adaptCollaboration`, `adaptTeam`, `adaptAuditLog`, `adaptNotification`, `adaptAbuseReport`, `adaptMatchResult`, `emptyWorkspace`). Nilai tak dikenal dinormalkan (enum fallback, tanggal string, `ReadinessLevel` 1–9).
+- `src/auth/AuthContext.tsx` — `AuthProvider` sesi: `/auth/user`, login, logout, register siswa/mitra, kirim ulang verifikasi email, forgot/reset password. `role` = `primary_role` dari server; tidak ada data sensitif di localStorage (hanya preferensi tema).
+- `src/store/KaryaLabContext.tsx` — 1.562 baris logika state lokal diganti read-model: `GET /workspace` saat terautentikasi, `/catalog/{projects,needs,partners}` untuk tamu, `refreshWorkspace()` setelah setiap mutasi. Seluruh mutasi memanggil endpoint REST nyata (`/student/*`, `/projects`, `/partner/needs`, `/collaborations/*`, `/verifier/*`, `/curator/*`, `/admin/*`, `/abuse-reports`, `/notifications/read-all`).
+- `src/pages/LoginPage.tsx` — halaman masuk sesi (cookie), registrasi mengumpulkan password + konfirmasi dan memanggil `/auth/register/student|partner`.
+- Peran aktif = sesi server. Pemilih peran demo dihapus dari `Navbar` (desktop & mobile), footer `App.tsx`, halaman register, dan seluruh workspace; `resetDemoData`, `setActiveStudentId`, `setActivePartnerId`, `verifyStudentEmail` dihapus.
+- Matchmaker: skor dihitung server via `GET /matchmaker/rank` (bobot eksperimen dikirim sebagai `weights[...]`), bukan duplikasi algoritma di klien. Panel kalibrasi kini eksperimen baca-saja; perubahan bobot persisten hanya lewat `PUT /admin/matchmaker-config`.
+- `vite.config.ts` — proxy dev/preview `/api`, `/sanctum`, `/up` ke `VITE_BACKEND_URL` (default `http://127.0.0.1:8000`) agar cookie Sanctum first-party.
+- `src/domain/seedData.ts` (1.006 baris data demo) dihapus; `KaryaLabState` pindah ke `src/domain/types.ts`.
+- `backend/app/Http/Resources/StudentResource.php` menambah `profileId` (verifier & admin memakai id profil pada route keputusan).
+
+### Testing
+- `cd backend && php artisan test` → 45 lulus, 178 assertion.
+- `npx tsc -b` → bersih (strict, `noUnusedLocals`).
+- `npm run build` → sukses (peringatan ukuran chunk > 500 kB, bukan error).
+- `grep -r "localStorage\|/api/state" src` → hanya komentar preferensi tema; tidak ada state bisnis di browser.
+
+### Pekerjaan tersisa
+- Milestone 6: Vitest + React Testing Library untuk `api.ts`/`contracts.ts`/auth flow, dan Playwright E2E terhadap backend Laravel nyata.
+- Milestone 7: GitHub Actions (backend + frontend + E2E), dokumentasi operasional, kesiapan produksi.
+- Belum diuji otomatis: alur login/registrasi end-to-end di browser (dijadwalkan di Milestone 6).
