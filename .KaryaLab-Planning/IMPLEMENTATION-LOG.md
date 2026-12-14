@@ -151,3 +151,39 @@ Semua migration `0001_01_01_*` s.d. `2026_12_14_100900_*` berjalan bersih (`php 
 ### Pekerjaan tersisa
 - Milestone 7: GitHub Actions (backend + frontend + E2E), dokumentasi operasional, kesiapan produksi.
 - Data uji E2E menumpuk di database dev MySQL (email unik `e2e.siswa.<ts>@example.sch.id`); belum ada pembersihan otomatis.
+
+---
+
+## Milestone 7 — CI, Operasional, dan Dokumentasi
+
+**Tanggal:** 2026-12-14
+**Commit:** `1365d7c` (CI), `db6d144` (docs), plus commit log ini
+**Status:** selesai & terverifikasi lokal; run CI pertama belum terverifikasi sampai commit ini di-push
+
+### Implementasi
+- `.github/workflows/ci.yml` — tiga job paralel pada `push`/`pull_request` ke `main` dan `workflow_dispatch`, `permissions: contents: read`, `concurrency: cancel-in-progress`:
+  - `backend`: service `mysql:8.4` (+health check `mysqladmin ping`), PHP 8.5 via `shivammathur/setup-php`, cache Composer, lalu `./scripts/ci-backend.sh`.
+  - `frontend`: Node 22 + cache npm, `npm ci`, `npm run typecheck`, `npm test`, `npm run test:ci`, `npm run build`.
+  - `e2e`: `needs: [backend, frontend]`, service `mysql:8.4`, `npm ci` + `composer install`, `scripts/ci-e2e-env.sh`, `npx playwright install --with-deps chromium`, `npx playwright test`; laporan + `test-results/` diunggah sebagai artefak `playwright-report` saat gagal.
+- `scripts/ci-backend.sh` — satu jalur backend untuk CI dan lokal: mengekspor `DB_*`/`APP_ENV`/`MAIL_MAILER`/`QUEUE_CONNECTION` sebagai environment proses (tidak menyunting `backend/.env`), membuat `.env` dari `.env.example` + `key:generate` bila belum ada, `composer install`, `php artisan migrate --force`, `php artisan test`.
+- `scripts/ci-e2e-env.sh` — menyiapkan `backend/.env` untuk server E2E: menyalin `.env.example`, menimpa koneksi DB, `SANCTUM_STATEFUL_DOMAINS`, `FRONTEND_URL`, `key:generate`, lalu `migrate:fresh --force --seed`. Bersifat destruktif terhadap `DB_DATABASE` (diberi peringatan di kepala skrip dan di dokumen).
+- `playwright.config.ts` — port `webServer` diturunkan dari `E2E_BACKEND_URL`/`E2E_FRONTEND_URL` (`BACKEND_PORT`/`FRONTEND_PORT`), bukan hardcode 8000/5173; `reuseExistingServer` tetap hanya lokal.
+- `tests/ci-workflow.test.mjs` — guard gaya Node test (tanpa dependency baru): tiga job ada, `mysql:8.4`, `scripts/ci-backend.sh`, `npm ci`, `npm run typecheck`, `npm test`, `playwright test`, `server.mjs` tidak masuk CI, tidak ada langkah mencetak secret, `.env` tidak ter-track, dan port Playwright berasal dari env.
+- `package.json` — `test:ci` (`node --test tests/ci-workflow.test.mjs tests/security.test.mjs`) dan `test:all` (`typecheck` + Vitest + `test:ci`).
+- `docs/OPERATIONS.md` + README — prasyarat, tabel variabel environment, perintah backend/frontend/E2E, tabel tiga job CI, cara reproduksi lokal, peringatan shim `php` lerd tidak meneruskan env host, catatan jalur legacy `server.mjs`/`railway.json` (tidak diuji CI aplikasi utama), dan aturan keamanan `.env`.
+
+### Testing
+- `cd backend && php artisan test` → 45 lulus, 183 assertion.
+- `npx tsc -b --pretty false` → bersih.
+- `npx vitest run` → 39 lulus (4 berkas).
+- `npm run test:ci` → 5 lulus (`ci-workflow` 4 + security legacy 1).
+- `npm run build` → sukses.
+- `npx playwright test` → 4 lulus.
+- `./scripts/ci-backend.sh` dijalankan lokal dengan `backend/.env` byte-identik sebelum/sesudah (`diff` bersih) → 45 lulus.
+- `scripts/ci-e2e-env.sh` diverifikasi pada database disposable `karyalab_e2e_verify` (migrate + seed sukses, lalu DB di-drop) sehingga data development tidak tersentuh.
+- `npm ci --dry-run` → exit 0 (lockfile sinkron).
+
+### Pekerjaan tersisa
+- Run CI pertama di GitHub belum terverifikasi sampai commit ini di-push; cek dengan `gh run list --limit 3`.
+- Penghapusan jalur legacy (`server.mjs`, `railway.json`, `tests/security.test.mjs`) menunggu konfirmasi pemilik deployment.
+- Data uji E2E masih menumpuk di database aplikasi dev; pembersihan otomatis belum dibuat.
